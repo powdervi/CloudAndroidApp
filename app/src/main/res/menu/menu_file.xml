@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/action_edit"
+        android:title="@string/edit_file"
+        android:icon="@drawable/ic_edit" />
+    <item
+        android:id="@+id/action_download"
+        android:title="@string/download_file"
+        android:icon="@drawable/ic_download" />
+    <item
+        android:id="@+id/action_summarize"
+        android:title="@string/ai_summarize"
+        android:icon="@drawable/ic_ai" />
+    <item
+        android:id="@+id/action_delete"
+        android:title="@string/delete_file"
+        android:icon="@drawable/ic_delete" />
+</menu>
+

@@ -1,0 +1,202 @@
+package necom.eduvn.cloudfolder.ui.dashboard
+
+import android.view.LayoutInflater
+import android.view.ViewGroup
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
+import androidx.recyclerview.widget.RecyclerView
+import coil.load
+import necom.eduvn.cloudfolder.R
+import necom.eduvn.cloudfolder.data.model.CloudFile
+import necom.eduvn.cloudfolder.data.model.Folder
+import necom.eduvn.cloudfolder.databinding.ItemFileBinding
+import necom.eduvn.cloudfolder.databinding.ItemFolderBinding
+import necom.eduvn.cloudfolder.util.FormatUtils
+
+class FileFolderAdapter(
+    private val onFolderClick: (Folder) -> Unit,
+    private val onFileClick: (CloudFile) -> Unit,
+    private val onFileEdit: (CloudFile) -> Unit,
+    private val onFileDelete: (CloudFile) -> Unit,
+    private val onFileDownload: (CloudFile) -> Unit,
+    private val onFolderEdit: (Folder) -> Unit = {},
+    private val onFolderDelete: (Folder) -> Unit = {},
+    private val onFileSummarize: (CloudFile) -> Unit = {},
+    private val onItemMove: (Any) -> Unit
+) : ListAdapter<FileFolderItem, RecyclerView.ViewHolder>(Diff) {
+
+    object Diff : DiffUtil.ItemCallback<FileFolderItem>() {
+        override fun areItemsTheSame(oldItem: FileFolderItem, newItem: FileFolderItem): Boolean {
+            return when {
+                oldItem is FileFolderItem.FolderItem && newItem is FileFolderItem.FolderItem ->
+                    oldItem.folder.id == newItem.folder.id
+                oldItem is FileFolderItem.FileItem && newItem is FileFolderItem.FileItem ->
+                    oldItem.file.id == newItem.file.id
+                else -> false
+            }
+        }
+
+        override fun areContentsTheSame(oldItem: FileFolderItem, newItem: FileFolderItem): Boolean {
+            return oldItem == newItem
+        }
+    }
+
+    override fun getItemViewType(position: Int): Int {
+        return when (getItem(position)) {
+            is FileFolderItem.FolderItem -> VIEW_TYPE_FOLDER
+            is FileFolderItem.FileItem -> VIEW_TYPE_FILE
+        }
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+        return when (viewType) {
+            VIEW_TYPE_FOLDER -> {
+                val binding = ItemFolderBinding.inflate(
+                    LayoutInflater.from(parent.context),
+                    parent,
+                    false
+                )
+                FolderViewHolder(binding)
+            }
+            VIEW_TYPE_FILE -> {
+                val binding = ItemFileBinding.inflate(
+                    LayoutInflater.from(parent.context),
+                    parent,
+                    false
+                )
+                FileViewHolder(binding)
+            }
+            else -> throw IllegalArgumentException("Unknown view type: $viewType")
+        }
+    }
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        when (val item = getItem(position)) {
+            is FileFolderItem.FolderItem -> (holder as FolderViewHolder).bind(item.folder)
+            is FileFolderItem.FileItem -> (holder as FileViewHolder).bind(item.file)
+        }
+    }
+
+    inner class FolderViewHolder(private val binding: ItemFolderBinding) :
+        RecyclerView.ViewHolder(binding.root) {
+
+        fun bind(folder: Folder) {
+            binding.tvName.text = folder.name
+            binding.tvDate.text = FormatUtils.formatDate(folder.createdAt)
+            binding.root.setOnClickListener { onFolderClick(folder) }
+
+            binding.btnMenu.setOnClickListener { view ->
+                val popup = android.widget.PopupMenu(view.context, view)
+                popup.menuInflater.inflate(R.menu.menu_folder, popup.menu)
+
+                // --- THÊM DÒNG NÀY: Chèn nút Di chuyển vào menu ---
+                // ID 999, Order 3 (hiện sau nút Xóa)
+                popup.menu.add(0, 999, 3, "Di chuyển")
+                // ------------------------------------------------
+
+                popup.setOnMenuItemClickListener { menuItem ->
+                    when (menuItem.itemId) {
+                        R.id.action_edit -> {
+                            onFolderEdit(folder)
+                            true
+                        }
+                        R.id.action_delete -> {
+                            onFolderDelete(folder)
+                            true
+                        }
+                        // --- THÊM CASE NÀY: Xử lý khi bấm Di chuyển ---
+                        999 -> {
+                            onItemMove(folder)
+                            true
+                        }
+                        // ----------------------------------------------
+                        else -> false
+                    }
+                }
+                popup.show()
+            }
+        }
+    }
+    inner class FileViewHolder(private val binding: ItemFileBinding) :
+        RecyclerView.ViewHolder(binding.root) {
+
+        fun bind(file: CloudFile) {
+            binding.tvName.text = file.name
+            val date = FormatUtils.formatDate(file.createdAt)
+            val size = FormatUtils.readableSize(file.sizeBytes)
+            binding.tvMeta.text = "$date | $size"
+
+            // Check if file is image or video
+            val isImageOrVideo = FormatUtils.isImageOrVideo(file.mimeType)
+
+            if (isImageOrVideo && file.downloadUrl.isNotEmpty()) {
+                binding.imgThumbnail.visibility = ViewGroup.VISIBLE
+                binding.layoutIcon.visibility = ViewGroup.GONE
+
+                binding.imgThumbnail.load(file.downloadUrl) {
+                    crossfade(true)
+                    placeholder(R.drawable.ic_document)
+                    error(R.drawable.ic_document)
+                    listener(
+                        onSuccess = { _, _ -> },
+                        onError = { _, _ ->
+                            binding.imgThumbnail.visibility = ViewGroup.GONE
+                            binding.layoutIcon.visibility = ViewGroup.VISIBLE
+                            binding.tvBadgeText.text = FormatUtils.iconLabel(file.name, file.mimeType)
+                        }
+                    )
+                }
+            } else {
+                binding.imgThumbnail.visibility = ViewGroup.GONE
+                binding.layoutIcon.visibility = ViewGroup.VISIBLE
+                binding.tvBadgeText.text = FormatUtils.iconLabel(file.name, file.mimeType)
+            }
+
+            binding.root.setOnClickListener { onFileClick(file) }
+
+            binding.btnMenu.setOnClickListener { view ->
+                val popup = android.widget.PopupMenu(view.context, view)
+                popup.menuInflater.inflate(R.menu.menu_file, popup.menu)
+
+                // --- THÊM DÒNG NÀY: Chèn nút Di chuyển vào menu ---
+                popup.menu.add(0, 999, 4, "Di chuyển")
+                // ------------------------------------------------
+
+                popup.setOnMenuItemClickListener { menuItem ->
+                    when (menuItem.itemId) {
+                        R.id.action_edit -> {
+                            onFileEdit(file)
+                            true
+                        }
+                        R.id.action_download -> {
+                            onFileDownload(file)
+                            true
+                        }
+                        R.id.action_delete -> {
+                            onFileDelete(file)
+                            true
+                        }
+                        R.id.action_summarize -> {
+                            onFileSummarize(file)
+                            true
+                        }
+                        // --- THÊM CASE NÀY: Xử lý khi bấm Di chuyển ---
+                        999 -> {
+                            onItemMove(file)
+                            true
+                        }
+                        // ----------------------------------------------
+                        else -> false
+                    }
+                }
+                popup.show()
+            }
+        }
+    }
+
+    companion object {
+        private const val VIEW_TYPE_FOLDER = 0
+        private const val VIEW_TYPE_FILE = 1
+    }
+}
+

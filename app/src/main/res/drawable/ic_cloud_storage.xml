@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="120dp"
+    android:viewportWidth="120"
+    android:viewportHeight="120">
+    
+    <!-- Cloud shape with gradient effect -->
+    <path
+        android:pathData="M85,45c-3.3,0-6.3,1.1-8.8,2.9C73.9,41.5,67.5,37,60,37c-9.9,0-18,8.1-18,18c0,0.7,0,1.4,0.1,2.1C36.2,58.2,32,63.2,32,69c0,7.2,5.8,13,13,13h40c7.7,0,14-6.3,14-14S92.7,45,85,45z">
+        <aapt:attr name="android:fillColor" xmlns:aapt="http://schemas.android.com/aapt">
+            <gradient
+                android:startColor="#00BCD4"
+                android:endColor="#00E5FF"
+                android:type="linear"
+                android:angle="135" />
+        </aapt:attr>
+    </path>
+    
+    <!-- Folder icon inside cloud -->
+    <path
+        android:pathData="M45,57h30c1.1,0,2,0.9,2,2v16c0,1.1-0.9,2-2,2H45c-1.1,0-2-0.9-2-2V59C43,57.9,43.9,57,45,57z">
+        <aapt:attr name="android:fillColor" xmlns:aapt="http://schemas.android.com/aapt">
+            <gradient
+                android:startColor="#FFD600"
+                android:endColor="#FFC107"
+                android:type="linear"
+                android:angle="135" />
+        </aapt:attr>
+    </path>
+    
+    <path
+        android:pathData="M45,53h12l2,4h16c1.1,0,2,0.9,2,2v2H43v-6C43,53.9,43.9,53,45,53z">
+        <aapt:attr name="android:fillColor" xmlns:aapt="http://schemas.android.com/aapt">
+            <gradient
+                android:startColor="#FFC107"
+                android:endColor="#FFA000"
+                android:type="linear"
+                android:angle="135" />
+        </aapt:attr>
+    </path>
+    
+    <!-- Cloud highlight -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.3"
+        android:pathData="M85,45c-3.3,0-6.3,1.1-8.8,2.9C73.9,41.5,67.5,37,60,37c-9.9,0-18,8.1-18,18c0,0.7,0,1.4,0.1,2.1C36.2,58.2,32,63.2,32,69c0,7.2,5.8,13,13,13h40c7.7,0,14-6.3,14-14S92.7,45,85,45z" />
+</vector>

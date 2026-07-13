@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Subtle shadow -->
+    <item
+        android:left="1dp"
+        android:top="2dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#10000000" />
+            <corners android:radius="18dp" />
+        </shape>
+    </item>
+    
+    <!-- Input field background -->
+    <item
+        android:bottom="2dp"
+        android:right="1dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/white" />
+            <stroke
+                android:width="2dp"
+                android:color="@color/primary_light" />
+            <corners android:radius="18dp" />
+        </shape>
+    </item>
+</layer-list>
+
+
