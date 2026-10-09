@@ -46,6 +46,8 @@ class RegisterFragment : Fragment() {
         }
         setLoading(true)
         repo.register(email, password) { success, message ->
+            // Bỏ qua nếu view đã bị hủy trong lúc chờ đăng ký.
+            if (_binding == null) return@register
             setLoading(false)
             if (success) {
                 Toast.makeText(requireContext(), "Đăng ký thành công, hãy đăng nhập", Toast.LENGTH_SHORT)

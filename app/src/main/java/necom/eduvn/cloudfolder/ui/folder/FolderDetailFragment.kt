@@ -258,15 +258,20 @@ class FolderDetailFragment : Fragment() {
         val menuView = LayoutInflater.from(requireContext())
             .inflate(R.layout.menu_create_options, null)
         
-        MaterialAlertDialogBuilder(requireContext())
+        val dialog = MaterialAlertDialogBuilder(requireContext())
             .setView(menuView)
             .setCancelable(true)
             .show()
-        
+
+        // Màn hình này chưa hỗ trợ chụp ảnh: ẩn đi thay vì để một nút bấm không có tác dụng.
+        menuView.findViewById<View>(R.id.optionTakePhoto)?.visibility = View.GONE
+        // Đóng menu trước khi mở hành động con, tránh menu còn nằm chồng bên dưới.
         menuView.findViewById<View>(R.id.optionUploadFile)?.setOnClickListener {
+            dialog.dismiss()
             selectFile()
         }
         menuView.findViewById<View>(R.id.optionCreateFolder)?.setOnClickListener {
+            dialog.dismiss()
             showCreateFolderDialog()
         }
     }

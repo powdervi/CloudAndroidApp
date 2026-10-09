@@ -309,18 +309,22 @@ class DashboardFragment : Fragment() {
         val menuView = LayoutInflater.from(requireContext())
             .inflate(R.layout.menu_create_options, null)
         
-        MaterialAlertDialogBuilder(requireContext())
+        val dialog = MaterialAlertDialogBuilder(requireContext())
             .setView(menuView)
             .setCancelable(true)
             .show()
-        
+
+        // Đóng menu trước khi mở hành động con, tránh menu còn nằm chồng bên dưới.
         menuView.findViewById<View>(R.id.optionUploadFile)?.setOnClickListener {
+            dialog.dismiss()
             selectFile()
         }
         menuView.findViewById<View>(R.id.optionCreateFolder)?.setOnClickListener {
+            dialog.dismiss()
             showCreateFolderDialog()
         }
         menuView.findViewById<View>(R.id.optionTakePhoto)?.setOnClickListener {
+            dialog.dismiss()
             takePhoto()
         }
     }

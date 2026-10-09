@@ -41,6 +41,8 @@ class LoginFragment : Fragment() {
         }
         setLoading(true)
         repo.login(email, password) { success, message ->
+            // Bỏ qua nếu view đã bị hủy trong lúc chờ đăng nhập.
+            if (_binding == null) return@login
             setLoading(false)
             if (success) {
                 findNavController().navigate(R.id.action_auth_to_dashboard)

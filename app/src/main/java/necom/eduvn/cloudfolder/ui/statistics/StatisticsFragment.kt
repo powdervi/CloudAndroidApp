@@ -51,6 +51,8 @@ class StatisticsFragment : Fragment() {
         binding.progressBar.visibility = View.VISIBLE
 
         repo.getAllFiles { files, error ->
+            // Callback có thể về sau khi người dùng đã rời màn hình (view đã bị hủy).
+            if (_binding == null) return@getAllFiles
             if (error != null) {
                 binding.progressBar.visibility = View.GONE
                 Toast.makeText(requireContext(), error, Toast.LENGTH_LONG).show()
@@ -58,6 +60,7 @@ class StatisticsFragment : Fragment() {
             }
 
             repo.getAllFolders { folders->
+                if (_binding == null) return@getAllFolders
                 binding.progressBar.visibility = View.GONE
                 displayStatistics(files, folders)
             }
