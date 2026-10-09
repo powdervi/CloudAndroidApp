@@ -94,6 +94,7 @@ dependencies {
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+    implementation(libs.kotlinx.coroutines.play.services)
 
     implementation(libs.apache.poi)
     implementation(libs.apache.poi.ooxml)

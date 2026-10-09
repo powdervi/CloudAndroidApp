@@ -30,9 +30,13 @@ import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
-import com.google.firebase.firestore.ListenerRegistration
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.InputStream
@@ -66,8 +70,6 @@ class DashboardFragment : Fragment() {
         onFileSummarize = { file -> showSummarizeDialog(file) },
         onItemMove = { item -> showMovePickerDialog(item) } // <--- Dòng mới thêm
     )
-    private var folderListener: ListenerRegistration? = null
-    private var fileListener: ListenerRegistration? = null
     private var downloadReceiver: BroadcastReceiver? = null
     private var currentDownloadFile: CloudFile? = null
     private var allFolders: List<Folder> = emptyList()
@@ -146,6 +148,32 @@ class DashboardFragment : Fragment() {
         binding.fabAdd.setOnClickListener {
             showCreateMenu()
         }
+
+        // Chỉ lắng nghe Firestore khi màn hình đang hiển thị; Flow tự gỡ listener khi vào nền.
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                if (repo.currentUserId() == null) return@repeatOnLifecycle
+                // Listen folders at root level
+                launch {
+                    repo.observeFolders("")
+                        .catch { Toast.makeText(requireContext(), it.localizedMessage, Toast.LENGTH_LONG).show() }
+                        .collect { folders ->
+                            binding.swipeRefresh.isRefreshing = false
+                            allFolders = folders
+                            updateList()
+                        }
+                }
+                // Listen files at root level
+                launch {
+                    repo.observeFiles("")
+                        .catch { Toast.makeText(requireContext(), it.localizedMessage, Toast.LENGTH_LONG).show() }
+                        .collect { files ->
+                            allFiles = files
+                            updateList()
+                        }
+                }
+            }
+        }
     }
 
     override fun onStart() {
@@ -156,35 +184,10 @@ class DashboardFragment : Fragment() {
         }
 
         // Dọn ngầm các mục trong thùng rác đã quá hạn lưu trữ, không cần báo người dùng.
-        repo.purgeExpiredTrash { _, _ -> }
-
-        // Listen folders at root level
-        folderListener = repo.listenFolders("") { folders, error ->
-            binding.swipeRefresh.isRefreshing = false
-            if (error != null) {
-                Toast.makeText(requireContext(), error, Toast.LENGTH_LONG).show()
-                return@listenFolders
-            }
-            allFolders = folders
-            updateList()
-        }
-        
-        // Listen files at root level
-        fileListener = repo.listenFiles("") { files, error ->
-            if (error != null) {
-                Toast.makeText(requireContext(), error, Toast.LENGTH_LONG).show()
-                return@listenFiles
-            }
-            allFiles = files
-            updateList()
-        }
+        viewLifecycleOwner.lifecycleScope.launch { repo.purgeExpiredTrash() }
     }
 
     override fun onStop() {
-        folderListener?.remove()
-        folderListener = null
-        fileListener?.remove()
-        fileListener = null
         downloadReceiver?.let {
             requireContext().unregisterReceiver(it)
         }
@@ -347,15 +350,14 @@ class DashboardFragment : Fragment() {
                     // Nếu lỗi, gọi lại callback để người dùng không bị mất bảng Move
                     onSuccess?.invoke()
                 } else {
-                    repo.createFolder(name, "") { success, message, newId ->
-                        if (!success) {
-                            Toast.makeText(requireContext(), message ?: "Lỗi tạo folder", Toast.LENGTH_LONG).show()
-                            onSuccess?.invoke()
-                        } else {
-                            Toast.makeText(requireContext(), R.string.folder_created, Toast.LENGTH_SHORT).show()
-                            // Thành công thì thực hiện hành động tiếp theo
-                            onSuccess?.invoke()
-                        }
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        repo.createFolder(name, "")
+                            .onSuccess { Toast.makeText(requireContext(), R.string.folder_created, Toast.LENGTH_SHORT).show() }
+                            .onFailure {
+                                Toast.makeText(requireContext(), it.localizedMessage ?: "Lỗi tạo folder", Toast.LENGTH_LONG).show()
+                            }
+                        // Thành công hay lỗi đều quay lại hành động tiếp theo (ví dụ bảng Move)
+                        onSuccess?.invoke()
                     }
                 }
                 dialog.dismiss()
@@ -372,7 +374,11 @@ class DashboardFragment : Fragment() {
         // Hiện thông báo nhỏ để user biết đang tải
         Toast.makeText(requireContext(), "Đang tải danh sách...", Toast.LENGTH_SHORT).show()
 
-        repo.getAllFolders { allFolders ->
+        viewLifecycleOwner.lifecycleScope.launch {
+            val allFolders = repo.getAllFolders().getOrElse {
+                Toast.makeText(requireContext(), it.localizedMessage ?: "Không tải được danh sách thư mục", Toast.LENGTH_LONG).show()
+                return@launch
+            }
 
             // Luôn thêm tùy chọn "Thư mục gốc" đầu tiên
             val targetFolders = ArrayList<Pair<String, String>>()
@@ -412,16 +418,15 @@ class DashboardFragment : Fragment() {
 
     // Hàm gọi API thực hiện di chuyển
     private fun performMove(item: Any, newParentId: String) {
-        if (item is CloudFile) {
-            repo.moveFile(item.id, newParentId) { success, msg ->
-                if (success) Toast.makeText(requireContext(), "Đã chuyển tệp", Toast.LENGTH_SHORT).show()
-                else Toast.makeText(requireContext(), "Lỗi: $msg", Toast.LENGTH_SHORT).show()
+        viewLifecycleOwner.lifecycleScope.launch {
+            val (result, successMessage) = when (item) {
+                is CloudFile -> repo.moveFile(item.id, newParentId) to "Đã chuyển tệp"
+                is Folder -> repo.moveFolder(item.id, newParentId) to "Đã chuyển thư mục"
+                else -> return@launch
             }
-        } else if (item is Folder) {
-            repo.moveFolder(item.id, newParentId) { success, msg ->
-                if (success) Toast.makeText(requireContext(), "Đã chuyển thư mục", Toast.LENGTH_SHORT).show()
-                else Toast.makeText(requireContext(), "Lỗi: $msg", Toast.LENGTH_SHORT).show()
-            }
+            result
+                .onSuccess { Toast.makeText(requireContext(), successMessage, Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(requireContext(), "Lỗi: ${it.message}", Toast.LENGTH_SHORT).show() }
         }
     }
 
@@ -488,28 +493,20 @@ class DashboardFragment : Fragment() {
             .create()
         dialog.show()
 
-        repo.uploadFile(
-            requireContext(),
-            folderId,
-            uri,
-            onProgress = { percent ->
+        // Upload gắn với vòng đời view; Phase WorkManager sẽ chuyển sang chạy nền bền vững hơn.
+        viewLifecycleOwner.lifecycleScope.launch {
+            val result = repo.uploadFile(requireContext(), folderId, uri) { percent ->
                 progressBar.progress = percent
                 percentView.text = "$percent%"
-            },
-            onResult = { success, message ->
-                dialog.dismiss()
-                if (success) {
-                    Toast.makeText(requireContext(), R.string.upload_success, Toast.LENGTH_SHORT)
-                        .show()
-                } else {
-                    Toast.makeText(
-                        requireContext(),
-                        message ?: getString(R.string.upload_failed),
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
             }
-        )
+            dialog.dismiss()
+            result
+                .onSuccess { Toast.makeText(requireContext(), R.string.upload_success, Toast.LENGTH_SHORT).show() }
+                .onFailure {
+                    Toast.makeText(requireContext(), it.localizedMessage ?: getString(R.string.upload_failed), Toast.LENGTH_LONG)
+                        .show()
+                }
+        }
     }
 
     private fun openFolder(folder: Folder) {
@@ -547,17 +544,13 @@ class DashboardFragment : Fragment() {
                     Toast.makeText(requireContext(), R.string.file_name_cannot_empty, Toast.LENGTH_SHORT)
                         .show()
                 } else {
-                    repo.updateFileName(file.id, newName) { success, message ->
-                        if (success) {
-                            Toast.makeText(requireContext(), R.string.file_updated, Toast.LENGTH_SHORT)
-                                .show()
-                        } else {
-                            Toast.makeText(
-                                requireContext(),
-                                message ?: "Lỗi cập nhật file",
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        repo.updateFileName(file.id, newName)
+                            .onSuccess { Toast.makeText(requireContext(), R.string.file_updated, Toast.LENGTH_SHORT).show() }
+                            .onFailure {
+                                Toast.makeText(requireContext(), it.localizedMessage ?: "Lỗi cập nhật file", Toast.LENGTH_LONG)
+                                    .show()
+                            }
                     }
                 }
                 dialog.dismiss()
@@ -571,17 +564,12 @@ class DashboardFragment : Fragment() {
             .setTitle(getString(R.string.delete_file))
             .setMessage(R.string.delete_file_confirm)
             .setPositiveButton(R.string.yes) { dialog, _ ->
-                repo.trashFile(file) { success, message ->
-                    if (success) {
-                        Toast.makeText(requireContext(), R.string.moved_to_trash, Toast.LENGTH_SHORT)
-                            .show()
-                    } else {
-                        Toast.makeText(
-                            requireContext(),
-                            message ?: "Lỗi xóa file",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
+                viewLifecycleOwner.lifecycleScope.launch {
+                    repo.trashFile(file)
+                        .onSuccess { Toast.makeText(requireContext(), R.string.moved_to_trash, Toast.LENGTH_SHORT).show() }
+                        .onFailure {
+                            Toast.makeText(requireContext(), it.localizedMessage ?: "Lỗi xóa file", Toast.LENGTH_LONG).show()
+                        }
                 }
                 dialog.dismiss()
             }
@@ -668,57 +656,52 @@ class DashboardFragment : Fragment() {
             .create()
         dialog.show()
 
-        lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                val url = java.net.URL(file.downloadUrl)
-                val connection = url.openConnection()
-                connection.connect()
+        viewLifecycleOwner.lifecycleScope.launch {
+            val resolver = requireContext().contentResolver
+            // null = thành công, ngược lại là thông báo lỗi.
+            val error: String? = try {
+                withContext(Dispatchers.IO) {
+                    val connection = java.net.URL(file.downloadUrl).openConnection()
+                    connection.connect()
+                    val outputStream: OutputStream = resolver.openOutputStream(destinationUri)
+                        ?: return@withContext "Không thể tạo file tại vị trí đã chọn"
 
-                val inputStream: InputStream = connection.getInputStream()
-                val outputStream: OutputStream? = requireContext().contentResolver.openOutputStream(destinationUri)
-
-                if (outputStream == null) {
-                    withContext(Dispatchers.Main) {
-                        dialog.dismiss()
-                        Toast.makeText(requireContext(), "Không thể tạo file tại vị trí đã chọn", Toast.LENGTH_LONG).show()
-                    }
-                    return@launch
-                }
-
-                val contentLength = connection.contentLength
-                var downloaded = 0
-                val buffer = ByteArray(8192)
-                var bytesRead: Int
-
-                while (inputStream.read(buffer).also { bytesRead = it } != -1) {
-                    outputStream.write(buffer, 0, bytesRead)
-                    downloaded += bytesRead
-
-                    if (contentLength > 0) {
-                        val progress = (downloaded * 100 / contentLength).toInt()
-                        withContext(Dispatchers.Main) {
-                            progressBar.progress = progress
-                            percentView.text = "$progress%"
+                    val contentLength = connection.contentLengthLong
+                    connection.getInputStream().use { inputStream: InputStream ->
+                        outputStream.use { output ->
+                            var downloaded = 0L
+                            var lastProgress = -1
+                            val buffer = ByteArray(8192)
+                            var bytesRead: Int
+                            while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                                ensureActive()
+                                output.write(buffer, 0, bytesRead)
+                                downloaded += bytesRead
+                                // Tính bằng Long: bản cũ dùng Int nên bị tràn số với file > ~21MB.
+                                val progress = if (contentLength > 0) (downloaded * 100 / contentLength).toInt() else -1
+                                if (progress >= 0 && progress != lastProgress) {
+                                    lastProgress = progress
+                                    withContext(Dispatchers.Main) {
+                                        progressBar.progress = progress
+                                        percentView.text = "$progress%"
+                                    }
+                                }
+                            }
                         }
                     }
+                    null
                 }
-
-                outputStream.close()
-                inputStream.close()
-
-                withContext(Dispatchers.Main) {
-                    dialog.dismiss()
-                    Toast.makeText(requireContext(), R.string.file_downloaded, Toast.LENGTH_SHORT).show()
-                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (ex: Exception) {
-                withContext(Dispatchers.Main) {
-                    dialog.dismiss()
-                    Toast.makeText(
-                        requireContext(),
-                        "Lỗi tải xuống: ${ex.localizedMessage}",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
+                "Lỗi tải xuống: ${ex.localizedMessage}"
+            }
+
+            dialog.dismiss()
+            if (error == null) {
+                Toast.makeText(requireContext(), R.string.file_downloaded, Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(requireContext(), error, Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -738,17 +721,13 @@ class DashboardFragment : Fragment() {
                     Toast.makeText(requireContext(), "Tên folder không được để trống", Toast.LENGTH_SHORT)
                         .show()
                 } else {
-                    repo.updateFolderName(folder.id, newName) { success, message ->
-                        if (success) {
-                            Toast.makeText(requireContext(), "Thư mục đã được cập nhật", Toast.LENGTH_SHORT)
-                                .show()
-                        } else {
-                            Toast.makeText(
-                                requireContext(),
-                                message ?: "Lỗi cập nhật thư mục",
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        repo.updateFolderName(folder.id, newName)
+                            .onSuccess { Toast.makeText(requireContext(), "Thư mục đã được cập nhật", Toast.LENGTH_SHORT).show() }
+                            .onFailure {
+                                Toast.makeText(requireContext(), it.localizedMessage ?: "Lỗi cập nhật thư mục", Toast.LENGTH_LONG)
+                                    .show()
+                            }
                     }
                 }
                 dialog.dismiss()
@@ -762,17 +741,12 @@ class DashboardFragment : Fragment() {
             .setTitle(getString(R.string.delete_folder))
             .setMessage(R.string.delete_folder_confirm)
             .setPositiveButton(R.string.yes) { dialog, _ ->
-                repo.trashFolder(folder) { success, message ->
-                    if (success) {
-                        Toast.makeText(requireContext(), R.string.moved_to_trash, Toast.LENGTH_SHORT)
-                            .show()
-                    } else {
-                        Toast.makeText(
-                            requireContext(),
-                            message ?: "Lỗi xóa thư mục",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
+                viewLifecycleOwner.lifecycleScope.launch {
+                    repo.trashFolder(folder)
+                        .onSuccess { Toast.makeText(requireContext(), R.string.moved_to_trash, Toast.LENGTH_SHORT).show() }
+                        .onFailure {
+                            Toast.makeText(requireContext(), it.localizedMessage ?: "Lỗi xóa thư mục", Toast.LENGTH_LONG).show()
+                        }
                 }
                 dialog.dismiss()
             }
@@ -784,21 +758,14 @@ class DashboardFragment : Fragment() {
         binding.progressBar.visibility = android.view.View.VISIBLE
 
         // Gọi Repo
-        repo.uploadFile(requireContext(), targetFolderId, uri,
-            onProgress = { percent ->
-                // Nếu thích thì log tiến độ: Log.d("Upload", "$percent%")
-            },
-            onResult = { success, msg ->
-                // Ẩn ProgressBar
-                binding.progressBar.visibility = android.view.View.GONE
-
-                if (success) {
-                    android.widget.Toast.makeText(requireContext(), "Tải ảnh lên thành công!", android.widget.Toast.LENGTH_SHORT).show()
-                } else {
-                    android.widget.Toast.makeText(requireContext(), "Lỗi tải ảnh: $msg", android.widget.Toast.LENGTH_LONG).show()
-                }
-            }
-        )
+        viewLifecycleOwner.lifecycleScope.launch {
+            val result = repo.uploadFile(requireContext(), targetFolderId, uri) { }
+            // Ẩn ProgressBar
+            binding.progressBar.visibility = android.view.View.GONE
+            result
+                .onSuccess { Toast.makeText(requireContext(), "Tải ảnh lên thành công!", Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(requireContext(), "Lỗi tải ảnh: ${it.localizedMessage}", Toast.LENGTH_LONG).show() }
+        }
     }
 
     // Tóm tắt bằng Gemini. Ưu tiên chữ OCR đã đọc sẵn từ ảnh; nếu file là PDF/text
@@ -824,65 +791,56 @@ class DashboardFragment : Fragment() {
         Toast.makeText(requireContext(), R.string.ai_no_text_to_summarize, Toast.LENGTH_LONG).show()
     }
 
-    private fun runSummarizeWordDocument(file: CloudFile) {
-        val progressDialog = showSummarizingProgressDialog()
-        lifecycleScope.launch(Dispatchers.IO) {
-            val text = try {
-                val bytes = java.net.URL(file.downloadUrl).readBytes()
-                necom.eduvn.cloudfolder.util.DocumentTextExtractor.extractText(file.mimeType, bytes)
-            } catch (e: Exception) {
-                null
-            }
-            withContext(Dispatchers.Main) {
-                if (text.isNullOrBlank()) {
-                    progressDialog.dismiss()
-                    Toast.makeText(requireContext(), "Không đọc được nội dung file Word", Toast.LENGTH_LONG).show()
-                    return@withContext
-                }
-                gemini.summarizeText(lifecycleScope, text) { summary, error ->
-                    progressDialog.dismiss()
-                    onSummarizeResult(file, summary, error)
+    private fun runSummarizeWordDocument(file: CloudFile) = runSummarize(file) {
+        val text = downloadBytes(file)?.let { bytes ->
+            withContext(Dispatchers.IO) {
+                try {
+                    necom.eduvn.cloudfolder.util.DocumentTextExtractor.extractText(file.mimeType, bytes)
+                } catch (e: Exception) {
+                    null
                 }
             }
         }
-    }
-
-    private fun runSummarizeText(file: CloudFile, text: String) {
-        val progressDialog = showSummarizingProgressDialog()
-        gemini.summarizeText(lifecycleScope, text) { summary, error ->
-            progressDialog.dismiss()
-            onSummarizeResult(file, summary, error)
-        }
-    }
-
-    private fun runSummarizeDocument(file: CloudFile) {
-        val progressDialog = showSummarizingProgressDialog()
-        lifecycleScope.launch(Dispatchers.IO) {
-            val bytes = try {
-                java.net.URL(file.downloadUrl).readBytes()
-            } catch (e: Exception) {
-                null
-            }
-            withContext(Dispatchers.Main) {
-                if (bytes == null) {
-                    progressDialog.dismiss()
-                    Toast.makeText(requireContext(), "Không tải được nội dung file", Toast.LENGTH_LONG).show()
-                    return@withContext
-                }
-                gemini.summarizeDocument(lifecycleScope, file.mimeType, bytes) { summary, error ->
-                    progressDialog.dismiss()
-                    onSummarizeResult(file, summary, error)
-                }
-            }
-        }
-    }
-
-    private fun onSummarizeResult(file: CloudFile, summary: String?, error: String?) {
-        if (summary != null) {
-            repo.updateFileSummary(file.id, summary) { _, _ -> }
-            showSummaryResultDialog(summary)
+        if (text.isNullOrBlank()) {
+            Result.failure(Exception("Không đọc được nội dung file Word"))
         } else {
-            Toast.makeText(requireContext(), error ?: "Lỗi tóm tắt", Toast.LENGTH_LONG).show()
+            gemini.summarizeText(text)
+        }
+    }
+
+    private fun runSummarizeText(file: CloudFile, text: String) = runSummarize(file) {
+        gemini.summarizeText(text)
+    }
+
+    private fun runSummarizeDocument(file: CloudFile) = runSummarize(file) {
+        val bytes = downloadBytes(file)
+        if (bytes == null) {
+            Result.failure(Exception("Không tải được nội dung file"))
+        } else {
+            gemini.summarizeDocument(file.mimeType, bytes)
+        }
+    }
+
+    // Hiện hộp chờ, chạy bước tóm tắt, rồi lưu cache bản tóm tắt vào Firestore và hiển thị kết quả.
+    private fun runSummarize(file: CloudFile, summarize: suspend () -> Result<String>) {
+        val progressDialog = showSummarizingProgressDialog()
+        viewLifecycleOwner.lifecycleScope.launch {
+            val result = summarize()
+            progressDialog.dismiss()
+            result
+                .onSuccess { summary ->
+                    launch { repo.updateFileSummary(file.id, summary) }
+                    showSummaryResultDialog(summary)
+                }
+                .onFailure { Toast.makeText(requireContext(), it.localizedMessage ?: "Lỗi tóm tắt", Toast.LENGTH_LONG).show() }
+        }
+    }
+
+    private suspend fun downloadBytes(file: CloudFile): ByteArray? = withContext(Dispatchers.IO) {
+        try {
+            java.net.URL(file.downloadUrl).readBytes()
+        } catch (e: java.io.IOException) {
+            null
         }
     }
 

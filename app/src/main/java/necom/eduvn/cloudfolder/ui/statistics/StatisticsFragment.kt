@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import com.github.mikephil.charting.charts.PieChart
 import com.github.mikephil.charting.components.Legend
@@ -23,6 +24,8 @@ import necom.eduvn.cloudfolder.databinding.FragmentStatisticsBinding
 import necom.eduvn.cloudfolder.util.FormatUtils
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class StatisticsFragment : Fragment() {
@@ -53,20 +56,20 @@ class StatisticsFragment : Fragment() {
     private fun loadStatistics() {
         binding.progressBar.visibility = View.VISIBLE
 
-        repo.getAllFiles { files, error ->
-            // Callback có thể về sau khi người dùng đã rời màn hình (view đã bị hủy).
-            if (_binding == null) return@getAllFiles
-            if (error != null) {
-                binding.progressBar.visibility = View.GONE
-                Toast.makeText(requireContext(), error, Toast.LENGTH_LONG).show()
-                return@getAllFiles
-            }
+        viewLifecycleOwner.lifecycleScope.launch {
+            // Tải file và folder song song.
+            val filesDeferred = async { repo.getAllFiles() }
+            val folders = repo.getAllFolders()
+            val files = filesDeferred.await()
+            binding.progressBar.visibility = View.GONE
 
-            repo.getAllFolders { folders->
-                if (_binding == null) return@getAllFolders
-                binding.progressBar.visibility = View.GONE
-                displayStatistics(files, folders)
+            // Báo lỗi thay vì hiện "0" dễ gây hiểu nhầm là tài khoản trống.
+            val error = files.exceptionOrNull() ?: folders.exceptionOrNull()
+            if (error != null) {
+                Toast.makeText(requireContext(), error.localizedMessage ?: "Không tải được thống kê", Toast.LENGTH_LONG).show()
+                return@launch
             }
+            displayStatistics(files.getOrThrow(), folders.getOrThrow())
         }
     }
 

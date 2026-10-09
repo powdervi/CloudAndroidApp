@@ -20,6 +20,8 @@ import necom.eduvn.cloudfolder.ui.dashboard.FileFolderAdapter
 import necom.eduvn.cloudfolder.ui.dashboard.FileFolderItem
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 
 // Trợ lý tìm file bằng ngôn ngữ tự nhiên: Gemini đọc câu hỏi của người dùng và
 // chuyển thành bộ lọc có cấu trúc (từ khóa/loại file/khoảng thời gian), sau đó
@@ -68,32 +70,31 @@ class AiSearchFragment : Fragment() {
         adapter.submitList(emptyList())
         binding.btnAsk.isEnabled = false
 
-        gemini.parseSearchQuery(lifecycleScope, query) { filter, error ->
-            if (filter == null) {
-                binding.progressBar.visibility = View.GONE
-                binding.btnAsk.isEnabled = true
-                binding.tvStatus.text = error ?: "Lỗi không xác định"
-                return@parseSearchQuery
+        // Dùng scope của view (không phải của Fragment) để rời màn hình khi Gemini
+        // chưa trả lời thì coroutine bị hủy, không chạm vào binding đã null.
+        viewLifecycleOwner.lifecycleScope.launch {
+            // Gọi Gemini và tải dữ liệu song song thay vì lần lượt.
+            val filesDeferred = async { repo.getAllFiles() }
+            val foldersDeferred = async { repo.getAllFolders() }
+            val filter = gemini.parseSearchQuery(query)
+            val files = filesDeferred.await()
+            val folders = foldersDeferred.await()
+
+            binding.progressBar.visibility = View.GONE
+            binding.btnAsk.isEnabled = true
+
+            val error = filter.exceptionOrNull() ?: files.exceptionOrNull() ?: folders.exceptionOrNull()
+            if (error != null) {
+                binding.tvStatus.text = error.localizedMessage ?: "Lỗi không xác định"
+                return@launch
             }
 
-            repo.getAllFiles { files, filesError ->
-                repo.getAllFolders { folders ->
-                    binding.progressBar.visibility = View.GONE
-                    binding.btnAsk.isEnabled = true
-
-                    if (filesError != null) {
-                        binding.tvStatus.text = filesError
-                        return@getAllFolders
-                    }
-
-                    val results = applyFilter(files, folders, filter)
-                    adapter.submitList(results)
-                    binding.tvStatus.text = if (results.isEmpty()) {
-                        getString(R.string.ai_search_no_result)
-                    } else {
-                        getString(R.string.ai_search_result_count, results.size)
-                    }
-                }
+            val results = applyFilter(files.getOrThrow(), folders.getOrThrow(), filter.getOrThrow())
+            adapter.submitList(results)
+            binding.tvStatus.text = if (results.isEmpty()) {
+                getString(R.string.ai_search_no_result)
+            } else {
+                getString(R.string.ai_search_result_count, results.size)
             }
         }
     }

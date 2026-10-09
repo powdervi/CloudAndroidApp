@@ -6,12 +6,14 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import androidx.viewpager2.widget.ViewPager2
 import necom.eduvn.cloudfolder.R
 import necom.eduvn.cloudfolder.data.FirebaseRepository
 import necom.eduvn.cloudfolder.databinding.FragmentRegisterBinding
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class RegisterFragment : Fragment() {
@@ -48,21 +50,23 @@ class RegisterFragment : Fragment() {
             return
         }
         setLoading(true)
-        repo.register(email, password) { success, message ->
-            // Bỏ qua nếu view đã bị hủy trong lúc chờ đăng ký.
-            if (_binding == null) return@register
+        // Coroutine gắn với vòng đời view: tự hủy nếu người dùng rời màn hình trong lúc chờ.
+        viewLifecycleOwner.lifecycleScope.launch {
+            val result = repo.register(email, password)
             setLoading(false)
-            if (success) {
-                Toast.makeText(requireContext(), "Đăng ký thành công, hãy đăng nhập", Toast.LENGTH_SHORT)
-                    .show()
-                requireParentFragment().view?.findViewById<ViewPager2>(R.id.viewPager)?.setCurrentItem(
-                    0,
-                    true
-                )
-            } else {
-                Toast.makeText(requireContext(), message ?: "Đăng ký thất bại", Toast.LENGTH_LONG)
-                    .show()
-            }
+            result
+                .onSuccess {
+                    Toast.makeText(requireContext(), "Đăng ký thành công, hãy đăng nhập", Toast.LENGTH_SHORT)
+                        .show()
+                    requireParentFragment().view?.findViewById<ViewPager2>(R.id.viewPager)?.setCurrentItem(
+                        0,
+                        true
+                    )
+                }
+                .onFailure {
+                    Toast.makeText(requireContext(), it.localizedMessage ?: "Đăng ký thất bại", Toast.LENGTH_LONG)
+                        .show()
+                }
         }
     }
 

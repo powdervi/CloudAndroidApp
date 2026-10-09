@@ -6,12 +6,14 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import necom.eduvn.cloudfolder.R
 import necom.eduvn.cloudfolder.data.FirebaseRepository
 import necom.eduvn.cloudfolder.databinding.FragmentLoginBinding
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class LoginFragment : Fragment() {
@@ -43,16 +45,16 @@ class LoginFragment : Fragment() {
             return
         }
         setLoading(true)
-        repo.login(email, password) { success, message ->
-            // Bỏ qua nếu view đã bị hủy trong lúc chờ đăng nhập.
-            if (_binding == null) return@login
+        // Coroutine gắn với vòng đời view: tự hủy nếu người dùng rời màn hình trong lúc chờ.
+        viewLifecycleOwner.lifecycleScope.launch {
+            val result = repo.login(email, password)
             setLoading(false)
-            if (success) {
-                findNavController().navigate(R.id.action_auth_to_dashboard)
-            } else {
-                Toast.makeText(requireContext(), message ?: "Đăng nhập thất bại", Toast.LENGTH_LONG)
-                    .show()
-            }
+            result
+                .onSuccess { findNavController().navigate(R.id.action_auth_to_dashboard) }
+                .onFailure {
+                    Toast.makeText(requireContext(), it.localizedMessage ?: "Đăng nhập thất bại", Toast.LENGTH_LONG)
+                        .show()
+                }
         }
     }
 
