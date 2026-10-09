@@ -21,12 +21,15 @@ import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Folder
 import necom.eduvn.cloudfolder.databinding.FragmentStatisticsBinding
 import necom.eduvn.cloudfolder.util.FormatUtils
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class StatisticsFragment : Fragment() {
 
     private var _binding: FragmentStatisticsBinding? = null
     private val binding get() = _binding!!
-    private val repo = FirebaseRepository()
+    @Inject lateinit var repo: FirebaseRepository
 
     override fun onCreateView(
         inflater: LayoutInflater,

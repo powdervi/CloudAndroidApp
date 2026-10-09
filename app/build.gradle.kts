@@ -5,6 +5,8 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.google.services)
+    alias(libs.plugins.hilt)
+    alias(libs.plugins.ksp)
 }
 
 val localProperties = Properties().apply {
@@ -89,6 +91,9 @@ dependencies {
     implementation(libs.mlkit.text.recognition)
     implementation(libs.generativeai)
     implementation(libs.androidx.multidex)
+
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
 
     implementation(libs.apache.poi)
     implementation(libs.apache.poi.ooxml)

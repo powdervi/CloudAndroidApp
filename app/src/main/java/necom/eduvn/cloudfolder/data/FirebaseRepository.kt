@@ -14,11 +14,15 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Folder
+import javax.inject.Inject
+import javax.inject.Singleton
 
-class FirebaseRepository(
-    private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
-    private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
-    private val storage: FirebaseStorage = FirebaseStorage.getInstance()
+// Một instance duy nhất cho toàn app, Hilt tự truyền các instance Firebase từ FirebaseModule.
+@Singleton
+class FirebaseRepository @Inject constructor(
+    private val auth: FirebaseAuth,
+    private val firestore: FirebaseFirestore,
+    private val storage: FirebaseStorage
 ) {
 
     fun currentUserId(): String? = auth.currentUser?.uid

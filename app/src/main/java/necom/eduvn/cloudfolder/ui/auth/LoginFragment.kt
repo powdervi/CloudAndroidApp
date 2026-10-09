@@ -10,12 +10,15 @@ import androidx.navigation.fragment.findNavController
 import necom.eduvn.cloudfolder.R
 import necom.eduvn.cloudfolder.data.FirebaseRepository
 import necom.eduvn.cloudfolder.databinding.FragmentLoginBinding
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class LoginFragment : Fragment() {
 
     private var _binding: FragmentLoginBinding? = null
     private val binding get() = _binding!!
-    private val repo = FirebaseRepository()
+    @Inject lateinit var repo: FirebaseRepository
 
     override fun onCreateView(
         inflater: LayoutInflater,

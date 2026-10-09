@@ -40,13 +40,16 @@ import necom.eduvn.cloudfolder.ui.dashboard.FileFolderAdapter
 import necom.eduvn.cloudfolder.ui.dashboard.FileFolderItem
 import java.io.InputStream
 import java.io.OutputStream
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class FolderDetailFragment : Fragment() {
 
     private var _binding: FragmentFolderDetailBinding? = null
     private val binding get() = _binding!!
-    private val repo = FirebaseRepository()
-    private val gemini = necom.eduvn.cloudfolder.data.ai.GeminiService()
+    @Inject lateinit var repo: FirebaseRepository
+    @Inject lateinit var gemini: necom.eduvn.cloudfolder.data.ai.GeminiService
     private val adapter = FileFolderAdapter(
         onFolderClick = { folder -> openFolder(folder) },
         onFileClick = { file -> openFile(file) },

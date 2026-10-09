@@ -8,10 +8,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import necom.eduvn.cloudfolder.BuildConfig
 import org.json.JSONObject
+import javax.inject.Inject
+import javax.inject.Singleton
 
 // Bọc Gemini API (Google AI SDK) thành các hàm callback, giữ đúng phong cách
 // của FirebaseRepository (callback thay vì suspend) để dễ dùng chung trong Fragment.
-class GeminiService {
+@Singleton
+class GeminiService @Inject constructor() {
 
     data class SearchFilter(
         val keywords: List<String>,

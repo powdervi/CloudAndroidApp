@@ -18,16 +18,19 @@ import necom.eduvn.cloudfolder.data.model.Folder
 import necom.eduvn.cloudfolder.databinding.FragmentAiSearchBinding
 import necom.eduvn.cloudfolder.ui.dashboard.FileFolderAdapter
 import necom.eduvn.cloudfolder.ui.dashboard.FileFolderItem
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 // Trợ lý tìm file bằng ngôn ngữ tự nhiên: Gemini đọc câu hỏi của người dùng và
 // chuyển thành bộ lọc có cấu trúc (từ khóa/loại file/khoảng thời gian), sau đó
 // app tự lọc trên toàn bộ file/folder của user (không giới hạn theo thư mục hiện tại).
+@AndroidEntryPoint
 class AiSearchFragment : Fragment() {
 
     private var _binding: FragmentAiSearchBinding? = null
     private val binding get() = _binding!!
-    private val repo = FirebaseRepository()
-    private val gemini = GeminiService()
+    @Inject lateinit var repo: FirebaseRepository
+    @Inject lateinit var gemini: GeminiService
 
     private val adapter = FileFolderAdapter(
         onFolderClick = { folder -> openFolder(folder) },

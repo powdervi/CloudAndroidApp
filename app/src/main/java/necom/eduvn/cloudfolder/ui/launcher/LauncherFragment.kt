@@ -6,14 +6,18 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
-import com.google.firebase.auth.FirebaseAuth
 import necom.eduvn.cloudfolder.R
+import necom.eduvn.cloudfolder.data.FirebaseRepository
 import necom.eduvn.cloudfolder.databinding.FragmentLauncherBinding
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class LauncherFragment : Fragment() {
 
     private var _binding: FragmentLauncherBinding? = null
     private val binding get() = _binding!!
+    @Inject lateinit var repo: FirebaseRepository
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -26,9 +30,9 @@ class LauncherFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        val user = FirebaseAuth.getInstance().currentUser
+        val isLoggedIn = repo.currentUserId() != null
         view.postDelayed({
-            if (user == null) {
+            if (!isLoggedIn) {
                 findNavController().navigate(R.id.action_launcher_to_auth)
             } else {
                 findNavController().navigate(R.id.action_launcher_to_dashboard)

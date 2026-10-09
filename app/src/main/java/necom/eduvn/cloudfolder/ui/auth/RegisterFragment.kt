@@ -10,12 +10,15 @@ import androidx.viewpager2.widget.ViewPager2
 import necom.eduvn.cloudfolder.R
 import necom.eduvn.cloudfolder.data.FirebaseRepository
 import necom.eduvn.cloudfolder.databinding.FragmentRegisterBinding
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class RegisterFragment : Fragment() {
 
     private var _binding: FragmentRegisterBinding? = null
     private val binding get() = _binding!!
-    private val repo = FirebaseRepository()
+    @Inject lateinit var repo: FirebaseRepository
 
     override fun onCreateView(
         inflater: LayoutInflater,

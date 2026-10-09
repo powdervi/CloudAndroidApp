@@ -16,12 +16,15 @@ import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Folder
 import necom.eduvn.cloudfolder.databinding.FragmentTrashBinding
 import necom.eduvn.cloudfolder.ui.dashboard.FileFolderItem
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class TrashFragment : Fragment() {
 
     private var _binding: FragmentTrashBinding? = null
     private val binding get() = _binding!!
-    private val repo = FirebaseRepository()
+    @Inject lateinit var repo: FirebaseRepository
 
     private val adapter = TrashAdapter(
         onRestoreFolder = { folder -> restoreFolder(folder) },
