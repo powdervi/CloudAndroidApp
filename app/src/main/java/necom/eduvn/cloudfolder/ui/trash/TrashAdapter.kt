@@ -15,7 +15,7 @@ import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Folder
 import necom.eduvn.cloudfolder.databinding.ItemFileBinding
 import necom.eduvn.cloudfolder.databinding.ItemFolderBinding
-import necom.eduvn.cloudfolder.ui.dashboard.FileFolderItem
+import necom.eduvn.cloudfolder.ui.browser.FileFolderItem
 import necom.eduvn.cloudfolder.util.FormatUtils
 import java.util.concurrent.TimeUnit
 

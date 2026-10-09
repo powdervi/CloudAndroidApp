@@ -1,4 +1,4 @@
-package necom.eduvn.cloudfolder.ui.dashboard
+package necom.eduvn.cloudfolder.ui.browser
 
 import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Folder

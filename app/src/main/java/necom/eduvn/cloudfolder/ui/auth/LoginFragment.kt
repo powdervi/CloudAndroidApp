@@ -6,13 +6,14 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import necom.eduvn.cloudfolder.R
-import necom.eduvn.cloudfolder.data.FirebaseRepository
 import necom.eduvn.cloudfolder.databinding.FragmentLoginBinding
 import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
@@ -20,7 +21,7 @@ class LoginFragment : Fragment() {
 
     private var _binding: FragmentLoginBinding? = null
     private val binding get() = _binding!!
-    @Inject lateinit var repo: FirebaseRepository
+    private val viewModel: AuthViewModel by viewModels()
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -33,28 +34,24 @@ class LoginFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        binding.btnLogin.setOnClickListener { doLogin() }
-    }
-
-    private fun doLogin() {
-        val email = binding.edtEmail.text?.toString()?.trim().orEmpty()
-        val password = binding.edtPassword.text?.toString()?.trim().orEmpty()
-        if (email.isEmpty() || password.isEmpty()) {
-            Toast.makeText(requireContext(), "Vui lòng nhập email và mật khẩu", Toast.LENGTH_SHORT)
-                .show()
-            return
+        binding.btnLogin.setOnClickListener {
+            viewModel.login(binding.edtEmail.text?.toString().orEmpty(), binding.edtPassword.text?.toString().orEmpty())
         }
-        setLoading(true)
-        // Coroutine gắn với vòng đời view: tự hủy nếu người dùng rời màn hình trong lúc chờ.
+
         viewLifecycleOwner.lifecycleScope.launch {
-            val result = repo.login(email, password)
-            setLoading(false)
-            result
-                .onSuccess { findNavController().navigate(R.id.action_auth_to_dashboard) }
-                .onFailure {
-                    Toast.makeText(requireContext(), it.localizedMessage ?: "Đăng nhập thất bại", Toast.LENGTH_LONG)
-                        .show()
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { viewModel.isLoading.collect(::setLoading) }
+                launch {
+                    viewModel.events.collect { event ->
+                        when (event) {
+                            AuthEvent.LoggedIn -> findNavController().navigate(R.id.action_auth_to_dashboard)
+                            is AuthEvent.Message ->
+                                Toast.makeText(requireContext(), event.text.asString(requireContext()), Toast.LENGTH_LONG).show()
+                            AuthEvent.Registered -> Unit
+                        }
+                    }
                 }
+            }
         }
     }
 
@@ -68,4 +65,3 @@ class LoginFragment : Fragment() {
         _binding = null
     }
 }
-

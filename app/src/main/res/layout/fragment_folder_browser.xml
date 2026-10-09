@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Dùng chung cho thư mục gốc (My Folders) và mọi thư mục con: FolderBrowserFragment
+     tự ẩn/hiện btnBack / btnMore và đổi tiêu đề theo màn hình. -->
 <androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -10,7 +12,6 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <!-- Simple Header with Breadcrumb -->
         <LinearLayout
             android:id="@+id/headerLayout"
             android:layout_width="match_parent"
@@ -33,17 +34,16 @@
                     android:id="@+id/btnBack"
                     android:layout_width="40dp"
                     android:layout_height="40dp"
+                    android:layout_marginEnd="8dp"
                     android:src="@drawable/ic_back"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="Back" />
 
                 <TextView
-                    android:id="@+id/tvFolderName"
+                    android:id="@+id/tvTitle"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:layout_marginStart="8dp"
-                    android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
                     android:textColor="@color/on_surface"
                     android:maxLines="1"
                     android:ellipsize="end" />
@@ -66,6 +66,15 @@
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="Sort" />
 
+                <ImageButton
+                    android:id="@+id/btnMore"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="8dp"
+                    android:src="@drawable/ic_more"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="More" />
+
             </LinearLayout>
 
             <!-- Search Bar (initially hidden) -->
@@ -87,7 +96,6 @@
                     android:id="@+id/edtSearch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:hint="@string/search_files"
                     android:inputType="text"
                     android:imeOptions="actionSearch"
                     android:minHeight="48dp" />
@@ -100,14 +108,10 @@
             android:id="@+id/fileContainer"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1"
-            android:paddingStart="0dp"
-            android:paddingEnd="0dp"
-            android:paddingTop="0dp"
-            android:paddingBottom="0dp">
+            android:layout_weight="1">
 
             <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/recyclerFiles"
+                android:id="@+id/recyclerItems"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
@@ -140,15 +144,23 @@
 
             </LinearLayout>
 
+            <!-- Hiện trong lúc chờ dữ liệu lần đầu từ Firestore -->
+            <ProgressBar
+                android:id="@+id/progressBar"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:visibility="gone" />
+
         </FrameLayout>
 
     </LinearLayout>
 
     <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/fabUpload"
+        android:id="@+id/fabAdd"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:contentDescription="@string/upload_file"
+        android:contentDescription="@string/create_folder"
         app:layout_anchor="@id/fileContainer"
         app:layout_anchorGravity="bottom|end"
         app:srcCompat="@drawable/ic_add"

@@ -12,12 +12,14 @@ import com.google.firebase.storage.StorageMetadata
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
@@ -35,6 +37,7 @@ class RepositoryException(message: String) : Exception(message)
 // tự gỡ khi bên thu ngừng collect, không cần giữ ListenerRegistration ở Fragment).
 @Singleton
 class FirebaseRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val auth: FirebaseAuth,
     private val firestore: FirebaseFirestore,
     private val storage: FirebaseStorage
@@ -134,7 +137,6 @@ class FirebaseRepository @Inject constructor(
     }
 
     suspend fun uploadFile(
-        context: Context,
         folderId: String,
         fileUri: Uri,
         onProgress: (Int) -> Unit
@@ -151,7 +153,7 @@ class FirebaseRepository @Inject constructor(
 
         // Nếu là ảnh, chạy OCR (ML Kit, on-device) để lấy chữ trong ảnh trước khi upload,
         // giúp file có thể được tìm kiếm theo nội dung, không chỉ theo tên.
-        val extractedText = recognizeTextIfImage(context, fileUri, mimeType)
+        val extractedText = recognizeTextIfImage(fileUri, mimeType)
 
         val storagePath = if (folderId.isEmpty()) {
             "users/$uid/files/$fileName"
@@ -191,7 +193,7 @@ class FirebaseRepository @Inject constructor(
 
     // Best-effort: nếu file không phải ảnh, hoặc OCR lỗi/không đọc được chữ nào,
     // trả về text rỗng và vẫn tiếp tục upload bình thường.
-    private suspend fun recognizeTextIfImage(context: Context, fileUri: Uri, mimeType: String): String {
+    private suspend fun recognizeTextIfImage(fileUri: Uri, mimeType: String): String {
         if (!mimeType.startsWith("image/")) return ""
         return try {
             val image = withContext(Dispatchers.IO) { InputImage.fromFilePath(context, fileUri) }
@@ -200,6 +202,42 @@ class FirebaseRepository @Inject constructor(
             throw e
         } catch (e: Exception) {
             ""
+        }
+    }
+
+    // Tải nội dung file về bộ nhớ (dùng cho tóm tắt AI).
+    suspend fun downloadBytes(file: CloudFile): Result<ByteArray> = result {
+        withContext(Dispatchers.IO) { java.net.URL(file.downloadUrl).readBytes() }
+    }
+
+    // Tải file về vị trí người dùng chọn qua Storage Access Framework, báo tiến độ theo %.
+    suspend fun downloadToUri(file: CloudFile, destinationUri: Uri, onProgress: (Int) -> Unit): Result<Unit> = result {
+        withContext(Dispatchers.IO) {
+            val connection = java.net.URL(file.downloadUrl).openConnection()
+            connection.connect()
+            val outputStream = context.contentResolver.openOutputStream(destinationUri)
+                ?: throw RepositoryException("Không thể tạo file tại vị trí đã chọn")
+
+            val contentLength = connection.contentLengthLong
+            connection.getInputStream().use { input ->
+                outputStream.use { output ->
+                    var downloaded = 0L
+                    var lastProgress = -1
+                    val buffer = ByteArray(8192)
+                    var bytesRead: Int
+                    while (input.read(buffer).also { bytesRead = it } != -1) {
+                        ensureActive()
+                        output.write(buffer, 0, bytesRead)
+                        downloaded += bytesRead
+                        // Tính bằng Long để không tràn số với file lớn.
+                        val progress = if (contentLength > 0) (downloaded * 100 / contentLength).toInt() else -1
+                        if (progress >= 0 && progress != lastProgress) {
+                            lastProgress = progress
+                            withContext(Dispatchers.Main) { onProgress(progress) }
+                        }
+                    }
+                }
+            }
         }
     }
 

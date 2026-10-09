@@ -33,7 +33,7 @@
 
     <fragment
         android:id="@+id/dashboardFragment"
-        android:name="necom.eduvn.cloudfolder.ui.dashboard.DashboardFragment"
+        android:name="necom.eduvn.cloudfolder.ui.browser.FolderBrowserFragment"
         android:label="@string/my_folders">
         <action
             android:id="@+id/action_dashboard_to_folderDetail"
@@ -75,7 +75,7 @@
 
     <fragment
         android:id="@+id/folderDetailFragment"
-        android:name="necom.eduvn.cloudfolder.ui.folder.FolderDetailFragment"
+        android:name="necom.eduvn.cloudfolder.ui.browser.FolderBrowserFragment"
         android:label="Folder">
         <argument
             android:name="folderId"

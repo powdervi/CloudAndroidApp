@@ -1,0 +1,366 @@
+package necom.eduvn.cloudfolder.ui.browser
+
+import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import necom.eduvn.cloudfolder.R
+import necom.eduvn.cloudfolder.data.FirebaseRepository
+import necom.eduvn.cloudfolder.data.ai.GeminiService
+import necom.eduvn.cloudfolder.data.model.CloudFile
+import necom.eduvn.cloudfolder.data.model.Folder
+import necom.eduvn.cloudfolder.ui.common.UiText
+import necom.eduvn.cloudfolder.util.DocumentTextExtractor
+import javax.inject.Inject
+
+enum class SortType { NAME_ASC, NAME_DESC, DATE_NEWEST, DATE_OLDEST, SIZE_LARGEST, SIZE_SMALLEST }
+
+// Tiến độ upload/tải xuống đang chạy (null trong UiState = không có gì đang chạy).
+data class TransferProgress(val isUpload: Boolean, val percent: Int)
+
+data class FolderBrowserUiState(
+    val items: List<FileFolderItem> = emptyList(),
+    val isLoading: Boolean = true,
+    val isSearchVisible: Boolean = false,
+    val transfer: TransferProgress? = null,
+    val isSummarizing: Boolean = false
+)
+
+data class MoveTarget(val folderId: String, val name: String)
+
+// Sự kiện chỉ xử lý một lần (không phải trạng thái lâu dài), gửi qua Channel.
+sealed interface FolderBrowserEvent {
+    data class Message(val text: UiText) : FolderBrowserEvent
+    data class ShowMovePicker(val item: FileFolderItem, val targets: List<MoveTarget>) : FolderBrowserEvent
+    data class ShowSummary(val summary: String) : FolderBrowserEvent
+}
+
+// ViewModel dùng chung cho thư mục gốc (Dashboard) và mọi thư mục con: chỉ khác nhau ở folderId,
+// nhận từ nav argument qua SavedStateHandle ("" = thư mục gốc).
+@HiltViewModel
+class FolderBrowserViewModel @Inject constructor(
+    private val savedStateHandle: SavedStateHandle,
+    private val repo: FirebaseRepository,
+    private val gemini: GeminiService
+) : ViewModel() {
+
+    val folderId: String = savedStateHandle.get<String>("folderId").orEmpty()
+    val folderName: String = savedStateHandle.get<String>("folderName").orEmpty()
+    val isRoot: Boolean get() = folderId.isEmpty()
+
+    private data class Overlay(
+        val isSearchVisible: Boolean = false,
+        val transfer: TransferProgress? = null,
+        val isSummarizing: Boolean = false
+    )
+
+    private val query = MutableStateFlow("")
+    private val sortType = MutableStateFlow(SortType.DATE_NEWEST)
+    private val overlay = MutableStateFlow(Overlay())
+
+    private val _events = Channel<FolderBrowserEvent>(Channel.BUFFERED)
+    val events: Flow<FolderBrowserEvent> = _events.receiveAsFlow()
+
+    // WhileSubscribed: listener Firestore chỉ chạy khi màn hình đang được hiển thị
+    // (giữ thêm 5s để xoay màn hình không phải đăng ký lại).
+    val uiState: StateFlow<FolderBrowserUiState> = combine(
+        observeOrEmpty { repo.observeFolders(folderId) },
+        observeOrEmpty { repo.observeFiles(folderId) },
+        query,
+        sortType,
+        overlay
+    ) { folders, files, query, sortType, overlay ->
+        FolderBrowserUiState(
+            items = buildItems(folders, files, query, sortType),
+            isLoading = false,
+            isSearchVisible = overlay.isSearchVisible,
+            transfer = overlay.transfer,
+            isSummarizing = overlay.isSummarizing
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FolderBrowserUiState())
+
+    // Uri ảnh đang chờ app camera chụp xong. Lưu trong SavedStateHandle vì hệ thống
+    // có thể hủy app trong lúc camera đang mở.
+    var pendingPhotoUri: Uri?
+        get() = savedStateHandle[KEY_PENDING_PHOTO]
+        set(value) {
+            savedStateHandle[KEY_PENDING_PHOTO] = value
+        }
+
+    // File đang chờ người dùng chọn nơi lưu để tải xuống.
+    var pendingDownload: CloudFile? = null
+
+    init {
+        // Dọn ngầm các mục trong thùng rác đã quá hạn lưu trữ, không cần báo người dùng.
+        if (isRoot) viewModelScope.launch { repo.purgeExpiredTrash() }
+    }
+
+    // ============ Tìm kiếm & sắp xếp ============
+
+    fun toggleSearch() {
+        overlay.update { it.copy(isSearchVisible = !it.isSearchVisible) }
+        if (!overlay.value.isSearchVisible) query.value = ""
+    }
+
+    fun setQuery(text: String) {
+        query.value = text
+    }
+
+    fun setSortType(type: SortType) {
+        sortType.value = type
+    }
+
+    // ============ Thư mục ============
+
+    // moveAfter != null: đang tạo thư mục từ bảng "Di chuyển" -> tạo xong thì chuyển luôn item vào đó,
+    // lỗi thì mở lại bảng Di chuyển để người dùng không mất thao tác đang dở.
+    fun createFolder(name: String, moveAfter: FileFolderItem? = null) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) {
+            message(UiText.Plain("Tên folder không được để trống"))
+            moveAfter?.let(::requestMove)
+            return
+        }
+        viewModelScope.launch {
+            repo.createFolder(trimmed, folderId)
+                .onSuccess { newId ->
+                    if (moveAfter != null) move(moveAfter, newId) else message(UiText.Resource(R.string.folder_created))
+                }
+                .onFailure {
+                    message(UiText.error(it, "Lỗi tạo folder"))
+                    moveAfter?.let(::requestMove)
+                }
+        }
+    }
+
+    fun renameFolder(folder: Folder, newName: String) {
+        val trimmed = newName.trim()
+        if (trimmed.isEmpty()) return message(UiText.Plain("Tên folder không được để trống"))
+        runAction(UiText.Plain("Thư mục đã được cập nhật"), "Lỗi cập nhật thư mục") {
+            repo.updateFolderName(folder.id, trimmed)
+        }
+    }
+
+    fun trashFolder(folder: Folder) =
+        runAction(UiText.Resource(R.string.moved_to_trash), "Lỗi xóa thư mục") { repo.trashFolder(folder) }
+
+    // ============ File ============
+
+    fun renameFile(file: CloudFile, newName: String) {
+        val trimmed = newName.trim()
+        if (trimmed.isEmpty()) return message(UiText.Resource(R.string.file_name_cannot_empty))
+        runAction(UiText.Resource(R.string.file_updated), "Lỗi cập nhật file") { repo.updateFileName(file.id, trimmed) }
+    }
+
+    fun trashFile(file: CloudFile) =
+        runAction(UiText.Resource(R.string.moved_to_trash), "Lỗi xóa file") { repo.trashFile(file) }
+
+    // Chạy trong viewModelScope nên không bị hủy khi xoay màn hình (bản cũ chạy theo Fragment).
+    fun upload(uri: Uri) {
+        viewModelScope.launch {
+            overlay.update { it.copy(transfer = TransferProgress(isUpload = true, percent = 0)) }
+            val result = repo.uploadFile(folderId, uri) { percent ->
+                overlay.update { it.copy(transfer = TransferProgress(isUpload = true, percent = percent)) }
+            }
+            overlay.update { it.copy(transfer = null) }
+            result
+                .onSuccess { message(UiText.Resource(R.string.upload_success)) }
+                .onFailure { message(it.localizedMessage?.let(UiText::Plain) ?: UiText.Resource(R.string.upload_failed)) }
+        }
+    }
+
+    fun download(file: CloudFile, destinationUri: Uri) {
+        viewModelScope.launch {
+            overlay.update { it.copy(transfer = TransferProgress(isUpload = false, percent = 0)) }
+            val result = repo.downloadToUri(file, destinationUri) { percent ->
+                overlay.update { it.copy(transfer = TransferProgress(isUpload = false, percent = percent)) }
+            }
+            overlay.update { it.copy(transfer = null) }
+            result
+                .onSuccess { message(UiText.Resource(R.string.file_downloaded)) }
+                .onFailure { message(UiText.Plain("Lỗi tải xuống: ${it.localizedMessage}")) }
+        }
+    }
+
+    // ============ Di chuyển ============
+
+    fun requestMove(item: FileFolderItem) {
+        viewModelScope.launch {
+            message(UiText.Plain("Đang tải danh sách..."))
+            val allFolders = repo.getAllFolders().getOrElse {
+                return@launch message(UiText.error(it, "Không tải được danh sách thư mục"))
+            }
+            // Không cho chuyển một thư mục vào chính nó hoặc vào thư mục con cháu của nó
+            // (bản cũ chỉ loại chính nó -> tạo vòng lặp, cả nhánh biến mất khỏi cây thư mục).
+            val excluded = when (item) {
+                is FileFolderItem.FolderItem -> descendantIds(allFolders, item.folder.id) + item.folder.id
+                is FileFolderItem.FileItem -> emptySet()
+            }
+            val targets = listOf(MoveTarget("", "Thư mục gốc")) +
+                allFolders.filter { it.id !in excluded }.map { MoveTarget(it.id, it.name) }
+            _events.send(FolderBrowserEvent.ShowMovePicker(item, targets))
+        }
+    }
+
+    fun move(item: FileFolderItem, targetFolderId: String) {
+        when (item) {
+            is FileFolderItem.FileItem ->
+                runAction(UiText.Plain("Đã chuyển tệp"), "Lỗi di chuyển") { repo.moveFile(item.file.id, targetFolderId) }
+            is FileFolderItem.FolderItem ->
+                runAction(UiText.Plain("Đã chuyển thư mục"), "Lỗi di chuyển") { repo.moveFolder(item.folder.id, targetFolderId) }
+        }
+    }
+
+    // ============ Tóm tắt AI ============
+
+    // Tóm tắt bằng Gemini. Ưu tiên chữ OCR đã đọc sẵn từ ảnh; nếu file là PDF/text
+    // thì tải nội dung nhị phân về và gửi thẳng cho Gemini đọc + tóm tắt luôn; file Word thì
+    // tự trích chữ trước. Có cached (lưu ở Firestore) thì hiện ngay, không gọi lại API.
+    fun summarize(file: CloudFile) {
+        if (file.summary.isNotBlank()) {
+            _events.trySend(FolderBrowserEvent.ShowSummary(file.summary))
+            return
+        }
+        val summarizeStep: suspend () -> Result<String> = when {
+            file.extractedText.isNotBlank() -> {
+                { gemini.summarizeText(file.extractedText) }
+            }
+            file.mimeType == "application/pdf" || file.mimeType.startsWith("text/") -> {
+                {
+                    repo.downloadBytes(file).fold(
+                        onSuccess = { gemini.summarizeDocument(file.mimeType, it) },
+                        onFailure = { Result.failure(Exception("Không tải được nội dung file")) }
+                    )
+                }
+            }
+            DocumentTextExtractor.isWordDocument(file.mimeType) -> {
+                { summarizeWordDocument(file) }
+            }
+            else -> return message(UiText.Resource(R.string.ai_no_text_to_summarize))
+        }
+
+        viewModelScope.launch {
+            overlay.update { it.copy(isSummarizing = true) }
+            val result = summarizeStep()
+            overlay.update { it.copy(isSummarizing = false) }
+            result
+                .onSuccess { summary ->
+                    // Lưu cache để lần sau không phải gọi lại Gemini.
+                    launch { repo.updateFileSummary(file.id, summary) }
+                    _events.send(FolderBrowserEvent.ShowSummary(summary))
+                }
+                .onFailure { message(UiText.error(it, "Lỗi tóm tắt")) }
+        }
+    }
+
+    private suspend fun summarizeWordDocument(file: CloudFile): Result<String> {
+        val bytes = repo.downloadBytes(file).getOrNull()
+        val text = bytes?.let {
+            withContext(Dispatchers.IO) {
+                try {
+                    DocumentTextExtractor.extractText(file.mimeType, it)
+                } catch (e: Exception) {
+                    null
+                }
+            }
+        }
+        return if (text.isNullOrBlank()) {
+            Result.failure(Exception("Không đọc được nội dung file Word"))
+        } else {
+            gemini.summarizeText(text)
+        }
+    }
+
+    fun isLoggedOut(): Boolean = repo.currentUserId() == null
+
+    fun logout() = repo.logout()
+
+    // ============ Tiện ích ============
+
+    private fun message(text: UiText) {
+        _events.trySend(FolderBrowserEvent.Message(text))
+    }
+
+    private fun runAction(success: UiText, fallbackError: String, action: suspend () -> Result<Unit>) {
+        viewModelScope.launch {
+            action()
+                .onSuccess { message(success) }
+                .onFailure { message(UiText.error(it, fallbackError)) }
+        }
+    }
+
+    // Chưa đăng nhập thì trả danh sách rỗng thay vì lỗi; lỗi Firestore thì báo và coi như rỗng.
+    private fun <T> observeOrEmpty(source: () -> Flow<List<T>>): Flow<List<T>> = flow {
+        if (repo.currentUserId() == null) emit(emptyList()) else emitAll(source())
+    }.catch {
+        message(UiText.error(it, "Lỗi tải dữ liệu"))
+        emit(emptyList())
+    }
+
+    companion object {
+        private const val KEY_PENDING_PHOTO = "pendingPhotoUri"
+    }
+}
+
+// Lọc theo từ khóa rồi sắp xếp; thư mục luôn đứng trước file.
+internal fun buildItems(
+    folders: List<Folder>,
+    files: List<CloudFile>,
+    query: String,
+    sortType: SortType
+): List<FileFolderItem> {
+    val q = query.lowercase()
+    val filteredFolders = if (q.isEmpty()) folders else folders.filter { it.name.lowercase().contains(q) }
+    val filteredFiles = if (q.isEmpty()) files else files.filter {
+        it.name.lowercase().contains(q) ||
+            it.mimeType.lowercase().contains(q) ||
+            it.extractedText.lowercase().contains(q)
+    }
+
+    val sortedFolders = when (sortType) {
+        SortType.NAME_ASC -> filteredFolders.sortedBy { it.name.lowercase() }
+        SortType.NAME_DESC -> filteredFolders.sortedByDescending { it.name.lowercase() }
+        SortType.DATE_NEWEST -> filteredFolders.sortedByDescending { it.createdAt }
+        SortType.DATE_OLDEST -> filteredFolders.sortedBy { it.createdAt }
+        // Thư mục không có dung lượng: giữ nguyên thứ tự.
+        SortType.SIZE_LARGEST, SortType.SIZE_SMALLEST -> filteredFolders
+    }
+    val sortedFiles = when (sortType) {
+        SortType.NAME_ASC -> filteredFiles.sortedBy { it.name.lowercase() }
+        SortType.NAME_DESC -> filteredFiles.sortedByDescending { it.name.lowercase() }
+        SortType.DATE_NEWEST -> filteredFiles.sortedByDescending { it.createdAt }
+        SortType.DATE_OLDEST -> filteredFiles.sortedBy { it.createdAt }
+        SortType.SIZE_LARGEST -> filteredFiles.sortedByDescending { it.sizeBytes }
+        SortType.SIZE_SMALLEST -> filteredFiles.sortedBy { it.sizeBytes }
+    }
+    return sortedFolders.map { FileFolderItem.FolderItem(it) } + sortedFiles.map { FileFolderItem.FileItem(it) }
+}
+
+// Id của mọi thư mục con cháu (không gồm chính rootId), duyệt trên danh sách đã tải sẵn.
+internal fun descendantIds(allFolders: List<Folder>, rootId: String): Set<String> {
+    val childrenByParent = allFolders.groupBy { it.parentFolderId }
+    val result = mutableSetOf<String>()
+    val pending = ArrayDeque(listOf(rootId))
+    while (pending.isNotEmpty()) {
+        childrenByParent[pending.removeLast()].orEmpty().forEach { child ->
+            if (result.add(child.id)) pending.add(child.id)
+        }
+    }
+    return result
+}

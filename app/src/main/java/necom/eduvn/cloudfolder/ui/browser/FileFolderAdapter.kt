@@ -1,4 +1,4 @@
-package necom.eduvn.cloudfolder.ui.dashboard
+package necom.eduvn.cloudfolder.ui.browser
 
 import android.view.LayoutInflater
 import android.view.ViewGroup
@@ -22,7 +22,7 @@ class FileFolderAdapter(
     private val onFolderEdit: (Folder) -> Unit = {},
     private val onFolderDelete: (Folder) -> Unit = {},
     private val onFileSummarize: (CloudFile) -> Unit = {},
-    private val onItemMove: (Any) -> Unit
+    private val onItemMove: (FileFolderItem) -> Unit
 ) : ListAdapter<FileFolderItem, RecyclerView.ViewHolder>(Diff) {
 
     object Diff : DiffUtil.ItemCallback<FileFolderItem>() {
@@ -106,7 +106,7 @@ class FileFolderAdapter(
                         }
                         // --- THÊM CASE NÀY: Xử lý khi bấm Di chuyển ---
                         999 -> {
-                            onItemMove(folder)
+                            onItemMove(FileFolderItem.FolderItem(folder))
                             true
                         }
                         // ----------------------------------------------
@@ -182,7 +182,7 @@ class FileFolderAdapter(
                         }
                         // --- THÊM CASE NÀY: Xử lý khi bấm Di chuyển ---
                         999 -> {
-                            onItemMove(file)
+                            onItemMove(FileFolderItem.FileItem(file))
                             true
                         }
                         // ----------------------------------------------

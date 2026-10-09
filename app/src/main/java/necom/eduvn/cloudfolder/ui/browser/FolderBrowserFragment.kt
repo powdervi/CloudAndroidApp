@@ -1,0 +1,449 @@
+package necom.eduvn.cloudfolder.ui.browser
+
+import android.app.DownloadManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.PopupMenu
+import android.widget.ProgressBar
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import androidx.core.widget.TextViewCompat
+import androidx.core.widget.doAfterTextChanged
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.navigation.fragment.findNavController
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.textfield.TextInputEditText
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
+import necom.eduvn.cloudfolder.R
+import necom.eduvn.cloudfolder.data.model.CloudFile
+import necom.eduvn.cloudfolder.data.model.Folder
+import necom.eduvn.cloudfolder.databinding.FragmentFolderBrowserBinding
+
+// Màn hình duyệt thư mục, dùng cho cả thư mục gốc (destination dashboardFragment) lẫn
+// thư mục con (destination folderDetailFragment). Fragment chỉ lo hiển thị, dialog và
+// Activity Result; mọi xử lý dữ liệu nằm ở FolderBrowserViewModel.
+@AndroidEntryPoint
+class FolderBrowserFragment : Fragment() {
+
+    private var _binding: FragmentFolderBrowserBinding? = null
+    private val binding get() = _binding!!
+    private val viewModel: FolderBrowserViewModel by viewModels()
+
+    private val adapter = FileFolderAdapter(
+        onFolderClick = { folder -> openFolder(folder) },
+        onFileClick = { file -> openFile(file) },
+        onFileEdit = { file -> showRenameDialog(R.string.edit_file, R.layout.dialog_edit_file, R.id.edtFileName, file.name) { viewModel.renameFile(file, it) } },
+        onFileDelete = { file -> confirm(R.string.delete_file, R.string.delete_file_confirm) { viewModel.trashFile(file) } },
+        onFileDownload = { file -> downloadFile(file) },
+        onFolderEdit = { folder -> showRenameDialog(R.string.edit_folder, R.layout.dialog_create_folder, R.id.edtFolderName, folder.name) { viewModel.renameFolder(folder, it) } },
+        onFolderDelete = { folder -> confirm(R.string.delete_folder, R.string.delete_folder_confirm) { viewModel.trashFolder(folder) } },
+        onFileSummarize = { file -> viewModel.summarize(file) },
+        onItemMove = { item -> viewModel.requestMove(item) }
+    )
+
+    // Các dialog "đang xử lý" được dựng theo UiState, giữ tham chiếu để cập nhật/đóng.
+    private var transferDialog: AlertDialog? = null
+    private var transferProgressBar: ProgressBar? = null
+    private var transferPercentView: TextView? = null
+    private var summarizingDialog: AlertDialog? = null
+    private var downloadReceiver: BroadcastReceiver? = null
+
+    private val filePicker =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+            uri?.let {
+                try {
+                    requireContext().contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                } catch (_: SecurityException) {
+                }
+                viewModel.upload(it)
+            }
+        }
+
+    private val cameraLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode != android.app.Activity.RESULT_OK) {
+                Toast.makeText(requireContext(), "Đã hủy chụp", Toast.LENGTH_SHORT).show()
+                return@registerForActivityResult
+            }
+            val photoUri = viewModel.pendingPhotoUri
+            if (photoUri == null) {
+                Toast.makeText(requireContext(), "Lỗi: Không tìm thấy đường dẫn ảnh", Toast.LENGTH_SHORT).show()
+                return@registerForActivityResult
+            }
+            viewModel.pendingPhotoUri = null
+            Toast.makeText(requireContext(), "Đang tải ảnh lên...", Toast.LENGTH_SHORT).show()
+            viewModel.upload(photoUri)
+        }
+
+    @Suppress("DEPRECATION")
+    private val saveFileLauncher =
+        registerForActivityResult(ActivityResultContracts.CreateDocument()) { uri: Uri? ->
+            val file = viewModel.pendingDownload ?: return@registerForActivityResult
+            viewModel.pendingDownload = null
+            uri?.let { viewModel.download(file, it) }
+        }
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+        _binding = FragmentFolderBrowserBinding.inflate(inflater, container, false)
+        return binding.root
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        setupHeader()
+        binding.recyclerItems.layoutManager = LinearLayoutManager(requireContext())
+        binding.recyclerItems.adapter = adapter
+        binding.fabAdd.setOnClickListener { showCreateMenu() }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { viewModel.uiState.collect(::render) }
+                launch { viewModel.events.collect(::handleEvent) }
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (viewModel.isLoggedOut()) {
+            if (viewModel.isRoot) findNavController().navigate(R.id.action_dashboard_to_auth)
+            else findNavController().popBackStack()
+        }
+    }
+
+    override fun onStop() {
+        downloadReceiver?.let { requireContext().unregisterReceiver(it) }
+        downloadReceiver = null
+        super.onStop()
+    }
+
+    // Thư mục gốc: tiêu đề lớn "My Folders" + menu More; thư mục con: nút Back + tên thư mục.
+    private fun setupHeader() {
+        if (viewModel.isRoot) {
+            binding.btnBack.visibility = View.GONE
+            binding.tvTitle.text = getString(R.string.my_folders)
+            TextViewCompat.setTextAppearance(binding.tvTitle, com.google.android.material.R.style.TextAppearance_Material3_HeadlineMedium)
+            binding.tvTitle.setTypeface(binding.tvTitle.typeface, android.graphics.Typeface.BOLD)
+            binding.edtSearch.hint = getString(R.string.search_folders)
+            binding.btnMore.setOnClickListener { showMoreMenu(it) }
+        } else {
+            binding.btnMore.visibility = View.GONE
+            binding.tvTitle.text = viewModel.folderName
+            TextViewCompat.setTextAppearance(binding.tvTitle, com.google.android.material.R.style.TextAppearance_Material3_BodyLarge)
+            binding.edtSearch.hint = getString(R.string.search_files)
+            binding.btnBack.setOnClickListener { findNavController().popBackStack() }
+        }
+        binding.tvTitle.setTextColor(ContextCompat.getColor(requireContext(), R.color.on_surface))
+
+        binding.btnSearch.setOnClickListener { viewModel.toggleSearch() }
+        binding.edtSearch.doAfterTextChanged { viewModel.setQuery(it?.toString().orEmpty()) }
+        binding.btnSort.setOnClickListener { showSortMenu(it) }
+    }
+
+    private fun render(state: FolderBrowserUiState) {
+        adapter.submitList(state.items)
+        binding.progressBar.visibility = if (state.isLoading) View.VISIBLE else View.GONE
+        binding.emptyView.visibility = if (!state.isLoading && state.items.isEmpty()) View.VISIBLE else View.GONE
+
+        val wasSearchVisible = binding.searchLayout.visibility == View.VISIBLE
+        binding.searchLayout.visibility = if (state.isSearchVisible) View.VISIBLE else View.GONE
+        if (state.isSearchVisible && !wasSearchVisible) binding.edtSearch.requestFocus()
+        if (!state.isSearchVisible && !binding.edtSearch.text.isNullOrEmpty()) binding.edtSearch.text?.clear()
+
+        renderTransfer(state.transfer)
+        renderSummarizing(state.isSummarizing)
+    }
+
+    private fun renderTransfer(transfer: TransferProgress?) {
+        if (transfer == null) {
+            transferDialog?.dismiss()
+            transferDialog = null
+            return
+        }
+        if (transferDialog == null) {
+            val dialogView = layoutInflater.inflate(R.layout.dialog_upload_progress, null)
+            transferProgressBar = dialogView.findViewById<ProgressBar>(R.id.progressBar).apply { max = 100 }
+            transferPercentView = dialogView.findViewById(R.id.tvPercent)
+            transferDialog = MaterialAlertDialogBuilder(requireContext())
+                .setTitle(if (transfer.isUpload) getString(R.string.upload_file) else "Đang tải xuống...")
+                .setView(dialogView)
+                .setCancelable(false)
+                .show()
+        }
+        transferProgressBar?.progress = transfer.percent
+        transferPercentView?.text = "${transfer.percent}%"
+    }
+
+    private fun renderSummarizing(isSummarizing: Boolean) {
+        if (!isSummarizing) {
+            summarizingDialog?.dismiss()
+            summarizingDialog = null
+        } else if (summarizingDialog == null) {
+            summarizingDialog = MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.ai_summarize)
+                .setMessage(R.string.ai_summarizing)
+                .setCancelable(false)
+                .show()
+        }
+    }
+
+    private fun handleEvent(event: FolderBrowserEvent) {
+        when (event) {
+            is FolderBrowserEvent.Message ->
+                Toast.makeText(requireContext(), event.text.asString(requireContext()), Toast.LENGTH_LONG).show()
+            is FolderBrowserEvent.ShowMovePicker -> showMovePicker(event.item, event.targets)
+            is FolderBrowserEvent.ShowSummary ->
+                MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(R.string.ai_summary_title)
+                    .setMessage(event.summary)
+                    .setPositiveButton(R.string.close, null)
+                    .show()
+        }
+    }
+
+    // ============ Menu ============
+
+    private fun showMoreMenu(anchor: View) {
+        val popupMenu = PopupMenu(requireContext(), anchor)
+        popupMenu.menuInflater.inflate(R.menu.menu_dashboard, popupMenu.menu)
+        popupMenu.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                R.id.action_statistics -> findNavController().navigate(R.id.action_dashboard_to_statistics)
+                R.id.action_trash -> findNavController().navigate(R.id.action_dashboard_to_trash)
+                R.id.action_ai_assistant -> findNavController().navigate(R.id.action_dashboard_to_aiSearch)
+                R.id.action_logout -> {
+                    viewModel.logout()
+                    findNavController().navigate(R.id.action_dashboard_to_auth)
+                }
+                else -> return@setOnMenuItemClickListener false
+            }
+            true
+        }
+        popupMenu.show()
+    }
+
+    private fun showSortMenu(anchor: View) {
+        val popupMenu = PopupMenu(requireContext(), anchor)
+        popupMenu.menuInflater.inflate(R.menu.menu_sort_file, popupMenu.menu)
+        popupMenu.setOnMenuItemClickListener { item ->
+            val type = when (item.itemId) {
+                R.id.sort_name_asc -> SortType.NAME_ASC
+                R.id.sort_name_desc -> SortType.NAME_DESC
+                R.id.sort_date_newest -> SortType.DATE_NEWEST
+                R.id.sort_date_oldest -> SortType.DATE_OLDEST
+                R.id.sort_size_largest -> SortType.SIZE_LARGEST
+                R.id.sort_size_smallest -> SortType.SIZE_SMALLEST
+                else -> return@setOnMenuItemClickListener false
+            }
+            viewModel.setSortType(type)
+            true
+        }
+        popupMenu.show()
+    }
+
+    private fun showCreateMenu() {
+        val menuView = LayoutInflater.from(requireContext()).inflate(R.layout.menu_create_options, null)
+        val dialog = MaterialAlertDialogBuilder(requireContext())
+            .setView(menuView)
+            .setCancelable(true)
+            .show()
+
+        // Đóng menu trước khi mở hành động con, tránh menu còn nằm chồng bên dưới.
+        menuView.findViewById<View>(R.id.optionUploadFile)?.setOnClickListener {
+            dialog.dismiss()
+            selectFile()
+        }
+        menuView.findViewById<View>(R.id.optionCreateFolder)?.setOnClickListener {
+            dialog.dismiss()
+            showCreateFolderDialog()
+        }
+        menuView.findViewById<View>(R.id.optionTakePhoto)?.setOnClickListener {
+            dialog.dismiss()
+            takePhoto()
+        }
+    }
+
+    // ============ Dialog ============
+
+    // moveAfter != null: mở từ bảng Di chuyển; Hủy thì quay lại bảng Di chuyển.
+    private fun showCreateFolderDialog(moveAfter: FileFolderItem? = null) {
+        val input = layoutInflater.inflate(R.layout.dialog_create_folder, null)
+        val edtName: TextInputEditText = input.findViewById(R.id.edtFolderName)
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(getString(R.string.create_folder))
+            .setView(input)
+            .setPositiveButton(R.string.ok) { _, _ -> viewModel.createFolder(edtName.text?.toString().orEmpty(), moveAfter) }
+            .setNegativeButton(R.string.cancel) { _, _ -> moveAfter?.let(viewModel::requestMove) }
+            .show()
+    }
+
+    private fun showRenameDialog(title: Int, layout: Int, editTextId: Int, currentName: String, onConfirm: (String) -> Unit) {
+        val input = layoutInflater.inflate(layout, null)
+        val edtName: TextInputEditText = input.findViewById(editTextId)
+        edtName.setText(currentName)
+        edtName.selectAll()
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(title)
+            .setView(input)
+            .setPositiveButton(R.string.ok) { _, _ -> onConfirm(edtName.text?.toString().orEmpty()) }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun confirm(title: Int, message: Int, onConfirmed: () -> Unit) {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton(R.string.yes) { _, _ -> onConfirmed() }
+            .setNegativeButton(R.string.no, null)
+            .show()
+    }
+
+    private fun showMovePicker(item: FileFolderItem, targets: List<MoveTarget>) {
+        var selectedIndex = 0
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Chọn nơi chuyển đến")
+            .setSingleChoiceItems(targets.map { it.name }.toTypedArray(), 0) { _, which -> selectedIndex = which }
+            .setPositiveButton("Chuyển") { _, _ -> viewModel.move(item, targets[selectedIndex].folderId) }
+            .setNegativeButton("Hủy", null)
+            // Tạo thư mục mới ngay trong bảng Di chuyển, tạo xong thì chuyển luôn item vào đó.
+            .setNeutralButton("Thư mục mới +") { _, _ -> showCreateFolderDialog(moveAfter = item) }
+            .show()
+    }
+
+    // ============ Upload / chụp ảnh / tải xuống / mở ============
+
+    private fun selectFile() {
+        filePicker.launch(
+            arrayOf(
+                "application/pdf",
+                "application/msword",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "application/zip",
+                "text/plain",
+                "video/*",
+                "image/*"
+            )
+        )
+    }
+
+    private fun takePhoto() {
+        try {
+            // Lưu ảnh vào thư mục Pictures riêng của app, chia sẻ cho app camera qua FileProvider.
+            val storageDir = requireContext().getExternalFilesDir(Environment.DIRECTORY_PICTURES)
+            val photoFile = java.io.File.createTempFile("IMG_${System.currentTimeMillis()}_", ".jpg", storageDir)
+            val photoUri = FileProvider.getUriForFile(requireContext(), requireContext().packageName + ".provider", photoFile)
+            viewModel.pendingPhotoUri = photoUri
+
+            val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                putExtra(MediaStore.EXTRA_OUTPUT, photoUri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            }
+            cameraLauncher.launch(intent)
+        } catch (e: Exception) {
+            Toast.makeText(requireContext(), "Lỗi: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun downloadFile(file: CloudFile) {
+        // Android 10+: để người dùng chọn nơi lưu qua Storage Access Framework.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            viewModel.pendingDownload = file
+            try {
+                saveFileLauncher.launch(file.name)
+            } catch (ex: Exception) {
+                Toast.makeText(requireContext(), "Lỗi mở file picker: ${ex.localizedMessage}", Toast.LENGTH_LONG).show()
+            }
+        } else {
+            downloadFileWithDownloadManager(file)
+        }
+    }
+
+    // Android 8-9: dùng DownloadManager của hệ thống, lưu thẳng vào thư mục Downloads.
+    private fun downloadFileWithDownloadManager(file: CloudFile) {
+        try {
+            val downloadManager = requireContext().getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            val request = DownloadManager.Request(Uri.parse(file.downloadUrl))
+                .setTitle(file.name)
+                .setDescription("Đang tải xuống...")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, file.name)
+                .setAllowedOverMetered(true)
+                .setAllowedOverRoaming(true)
+            val downloadId = downloadManager.enqueue(request)
+
+            downloadReceiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context?, intent: Intent?) {
+                    if (intent?.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1) != downloadId) return
+                    Toast.makeText(requireContext(), R.string.file_downloaded, Toast.LENGTH_SHORT).show()
+                    try {
+                        requireContext().unregisterReceiver(this)
+                    } catch (_: Exception) {
+                    }
+                    downloadReceiver = null
+                }
+            }
+            ContextCompat.registerReceiver(
+                requireContext(),
+                downloadReceiver,
+                IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+                ContextCompat.RECEIVER_EXPORTED
+            )
+            Toast.makeText(requireContext(), "Đang tải xuống vào thư mục Downloads...", Toast.LENGTH_SHORT).show()
+        } catch (ex: Exception) {
+            Toast.makeText(requireContext(), "Lỗi tải xuống: ${ex.localizedMessage}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun openFolder(folder: Folder) {
+        val bundle = Bundle().apply {
+            putString("folderId", folder.id)
+            putString("folderName", folder.name)
+        }
+        val action = if (viewModel.isRoot) R.id.action_dashboard_to_folderDetail else R.id.action_folderDetail_to_folderDetail
+        findNavController().navigate(action, bundle)
+    }
+
+    private fun openFile(file: CloudFile) {
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(Uri.parse(file.downloadUrl), file.mimeType.ifEmpty { "*/*" })
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            startActivity(intent)
+        } catch (ex: Exception) {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(file.downloadUrl)))
+        }
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        // Đóng dialog đang mở để không rò rỉ window; UiState sẽ dựng lại khi view được tạo lại.
+        transferDialog?.dismiss()
+        transferDialog = null
+        summarizingDialog?.dismiss()
+        summarizingDialog = null
+        _binding = null
+    }
+}
