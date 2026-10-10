@@ -1,6 +1,7 @@
 package necom.eduvn.cloudfolder.ui.browser
 
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
@@ -27,7 +28,9 @@ class FileFolderAdapter(
     // Chế độ chỉ xem (mục được người khác chia sẻ): ẩn nút menu thao tác.
     private val readOnly: Boolean = false,
     // Thay dòng phụ mặc định (ngày tạo / ngày + dung lượng); trả null để giữ mặc định.
-    private val subtitleFor: ((FileFolderItem) -> String?)? = null
+    private val subtitleFor: ((FileFolderItem) -> String?)? = null,
+    // Bật chế độ chọn nhiều: nhấn giữ để chọn, khi đang chọn thì chạm để chọn/bỏ chọn. null = tắt.
+    private val onToggleSelect: ((FileFolderItem) -> Unit)? = null
 ) : ListAdapter<FileFolderItem, RecyclerView.ViewHolder>(Diff) {
 
     object Diff : DiffUtil.ItemCallback<FileFolderItem>() {
@@ -44,6 +47,16 @@ class FileFolderAdapter(
         override fun areContentsTheSame(oldItem: FileFolderItem, newItem: FileFolderItem): Boolean {
             return oldItem == newItem
         }
+    }
+
+    private var selectedKeys: Set<String> = emptySet()
+    private val isSelecting: Boolean get() = selectedKeys.isNotEmpty()
+
+    // Chỉ vẽ lại trạng thái chọn (payload), không bind lại toàn bộ dòng.
+    fun setSelection(keys: Set<String>) {
+        if (keys == selectedKeys) return
+        selectedKeys = keys
+        notifyItemRangeChanged(0, itemCount, PAYLOAD_SELECTION)
     }
 
     override fun getItemViewType(position: Int): Int {
@@ -82,14 +95,39 @@ class FileFolderAdapter(
         }
     }
 
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
+        if (PAYLOAD_SELECTION !in payloads) return onBindViewHolder(holder, position)
+        val item = getItem(position)
+        when (holder) {
+            is FolderViewHolder -> holder.bindSelection(item)
+            is FileViewHolder -> holder.bindSelection(item)
+        }
+    }
+
+    private fun bindSelection(root: View, menu: View, item: FileFolderItem) {
+        root.isActivated = item.key in selectedKeys
+        menu.visibility = if (readOnly || isSelecting) ViewGroup.GONE else ViewGroup.VISIBLE
+    }
+
+    private fun bindClicks(root: View, item: FileFolderItem, open: () -> Unit) {
+        root.setOnClickListener { if (isSelecting) onToggleSelect?.invoke(item) else open() }
+        root.setOnLongClickListener {
+            val toggle = onToggleSelect ?: return@setOnLongClickListener false
+            toggle(item)
+            true
+        }
+    }
+
     inner class FolderViewHolder(private val binding: ItemFolderBinding) :
         RecyclerView.ViewHolder(binding.root) {
+
+        fun bindSelection(item: FileFolderItem) = this@FileFolderAdapter.bindSelection(binding.root, binding.btnMenu, item)
 
         fun bind(folder: Folder) {
             binding.tvName.text = folder.name
             binding.tvDate.text = subtitleFor?.invoke(FileFolderItem.FolderItem(folder)) ?: FormatUtils.formatDate(folder.createdAt)
-            binding.btnMenu.visibility = if (readOnly) ViewGroup.GONE else ViewGroup.VISIBLE
-            binding.root.setOnClickListener { onFolderClick(folder) }
+            bindSelection(FileFolderItem.FolderItem(folder))
+            bindClicks(binding.root, FileFolderItem.FolderItem(folder)) { onFolderClick(folder) }
 
             binding.btnMenu.setOnClickListener { view ->
                 val popup = android.widget.PopupMenu(view.context, view)
@@ -131,12 +169,14 @@ class FileFolderAdapter(
     inner class FileViewHolder(private val binding: ItemFileBinding) :
         RecyclerView.ViewHolder(binding.root) {
 
+        fun bindSelection(item: FileFolderItem) = this@FileFolderAdapter.bindSelection(binding.root, binding.btnMenu, item)
+
         fun bind(file: CloudFile) {
             binding.tvName.text = file.name
             val date = FormatUtils.formatDate(file.createdAt)
             val size = FormatUtils.readableSize(file.sizeBytes)
             binding.tvMeta.text = subtitleFor?.invoke(FileFolderItem.FileItem(file)) ?: "$date | $size"
-            binding.btnMenu.visibility = if (readOnly) ViewGroup.GONE else ViewGroup.VISIBLE
+            bindSelection(FileFolderItem.FileItem(file))
 
             // Check if file is image or video
             val isImageOrVideo = FormatUtils.isImageOrVideo(file.mimeType)
@@ -164,7 +204,7 @@ class FileFolderAdapter(
                 binding.tvBadgeText.text = FormatUtils.iconLabel(file.name, file.mimeType)
             }
 
-            binding.root.setOnClickListener { onFileClick(file) }
+            bindClicks(binding.root, FileFolderItem.FileItem(file)) { onFileClick(file) }
 
             binding.btnMenu.setOnClickListener { view ->
                 val popup = android.widget.PopupMenu(view.context, view)
@@ -215,6 +255,7 @@ class FileFolderAdapter(
         private const val VIEW_TYPE_FOLDER = 0
         private const val VIEW_TYPE_FILE = 1
         private const val MENU_SHARE = 998
+        private const val PAYLOAD_SELECTION = "selection"
     }
 }
 

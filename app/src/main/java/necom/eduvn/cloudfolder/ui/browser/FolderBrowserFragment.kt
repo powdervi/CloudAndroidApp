@@ -19,6 +19,7 @@ import android.widget.PopupMenu
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
@@ -70,8 +71,20 @@ class FolderBrowserFragment : Fragment() {
         onFileSummarize = { file -> viewModel.summarize(file) },
         onItemMove = { item -> viewModel.requestMove(item) },
         onItemShare = { item -> showShareDialog(item) },
-        subtitleFor = { item -> sharedSubtitle(item) }
+        subtitleFor = { item -> sharedSubtitle(item) },
+        onToggleSelect = { item -> viewModel.toggleSelection(item) }
     )
+
+    // Đang chọn nhiều mục thì nút Back của hệ thống chỉ thoát chế độ chọn.
+    private val selectionBackCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = viewModel.clearSelection()
+    }
+
+    // Chọn thư mục để tải nhiều file đã chọn vào đó.
+    private val downloadTreeLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+            uri?.let(viewModel::downloadSelected)
+        }
 
     // Các dialog "đang xử lý" được dựng theo UiState, giữ tham chiếu để cập nhật/đóng.
     private var downloadDialog: AlertDialog? = null
@@ -129,6 +142,8 @@ class FolderBrowserFragment : Fragment() {
         binding.recyclerItems.layoutManager = LinearLayoutManager(requireContext())
         binding.recyclerItems.adapter = adapter
         binding.fabAdd.setOnClickListener { showCreateMenu() }
+        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, selectionBackCallback)
+        setupSelectionBar()
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -177,6 +192,8 @@ class FolderBrowserFragment : Fragment() {
 
     private fun render(state: FolderBrowserUiState) {
         adapter.submitList(state.items)
+        adapter.setSelection(state.selectedKeys)
+        renderSelection(state.selectedKeys.size)
         binding.progressBar.visibility = if (state.isLoading) View.VISIBLE else View.GONE
         binding.emptyView.visibility = if (!state.isLoading && state.items.isEmpty()) View.VISIBLE else View.GONE
 
@@ -189,6 +206,33 @@ class FolderBrowserFragment : Fragment() {
         renderUploads(state.uploads)
         renderDownload(state.downloadPercent)
         renderSummarizing(state.isSummarizing)
+    }
+
+    // Đang chọn: thay hàng tiêu đề bằng thanh công cụ chọn nhiều và ẩn nút thêm mới.
+    private fun renderSelection(count: Int) {
+        val selecting = count > 0
+        binding.titleRow.visibility = if (selecting) View.GONE else View.VISIBLE
+        binding.selectionBar.visibility = if (selecting) View.VISIBLE else View.GONE
+        binding.tvSelectionCount.text = "Đã chọn $count"
+        if (selecting) binding.fabAdd.hide() else binding.fabAdd.show()
+        selectionBackCallback.isEnabled = selecting
+    }
+
+    private fun setupSelectionBar() {
+        binding.btnCloseSelection.setOnClickListener { viewModel.clearSelection() }
+        binding.btnSelectAll.setOnClickListener { viewModel.selectAll() }
+        binding.btnMoveSelected.setOnClickListener { viewModel.moveSelected() }
+        binding.btnDeleteSelected.setOnClickListener {
+            val count = viewModel.uiState.value.selectedKeys.size
+            confirm("Xóa $count mục", "Chuyển $count mục đã chọn vào thùng rác?") { viewModel.trashSelected() }
+        }
+        binding.btnDownloadSelected.setOnClickListener {
+            if (viewModel.selectedFileCount() == 0) {
+                Toast.makeText(requireContext(), "Chỉ tải xuống được file, hãy chọn ít nhất một file", Toast.LENGTH_SHORT).show()
+            } else {
+                downloadTreeLauncher.launch(null)
+            }
+        }
     }
 
     // Đang offline thì cho người dùng biết dữ liệu hiển thị là bản lưu lúc nào.
@@ -249,7 +293,7 @@ class FolderBrowserFragment : Fragment() {
         when (event) {
             is FolderBrowserEvent.Message ->
                 Toast.makeText(requireContext(), event.text.asString(requireContext()), Toast.LENGTH_LONG).show()
-            is FolderBrowserEvent.ShowMovePicker -> showMovePicker(event.item, event.targets)
+            is FolderBrowserEvent.ShowMovePicker -> showMovePicker(event.items, event.targets)
             is FolderBrowserEvent.ShowShares -> showSharesDialog(event.shares)
             is FolderBrowserEvent.ShowSummary ->
                 MaterialAlertDialogBuilder(requireContext())
@@ -326,14 +370,14 @@ class FolderBrowserFragment : Fragment() {
     // ============ Dialog ============
 
     // moveAfter != null: mở từ bảng Di chuyển; Hủy thì quay lại bảng Di chuyển.
-    private fun showCreateFolderDialog(moveAfter: FileFolderItem? = null) {
+    private fun showCreateFolderDialog(moveAfter: List<FileFolderItem>? = null) {
         val input = layoutInflater.inflate(R.layout.dialog_create_folder, null)
         val edtName: TextInputEditText = input.findViewById(R.id.edtFolderName)
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(getString(R.string.create_folder))
             .setView(input)
             .setPositiveButton(R.string.ok) { _, _ -> viewModel.createFolder(edtName.text?.toString().orEmpty(), moveAfter) }
-            .setNegativeButton(R.string.cancel) { _, _ -> moveAfter?.let(viewModel::requestMove) }
+            .setNegativeButton(R.string.cancel) { _, _ -> moveAfter?.let { viewModel.requestMove(it) } }
             .show()
     }
 
@@ -368,15 +412,15 @@ class FolderBrowserFragment : Fragment() {
             .show()
     }
 
-    private fun showMovePicker(item: FileFolderItem, targets: List<MoveTarget>) {
+    private fun showMovePicker(items: List<FileFolderItem>, targets: List<MoveTarget>) {
         var selectedIndex = 0
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Chọn nơi chuyển đến")
+            .setTitle(if (items.size > 1) "Chuyển ${items.size} mục đến" else "Chọn nơi chuyển đến")
             .setSingleChoiceItems(targets.map { it.name }.toTypedArray(), 0) { _, which -> selectedIndex = which }
-            .setPositiveButton("Chuyển") { _, _ -> viewModel.move(item, targets[selectedIndex].folderId) }
+            .setPositiveButton("Chuyển") { _, _ -> viewModel.move(items, targets[selectedIndex].folderId) }
             .setNegativeButton("Hủy", null)
             // Tạo thư mục mới ngay trong bảng Di chuyển, tạo xong thì chuyển luôn item vào đó.
-            .setNeutralButton("Thư mục mới +") { _, _ -> showCreateFolderDialog(moveAfter = item) }
+            .setNeutralButton("Thư mục mới +") { _, _ -> showCreateFolderDialog(moveAfter = items) }
             .show()
     }
 

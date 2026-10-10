@@ -8,6 +8,7 @@
     android:paddingEnd="16dp"
     android:gravity="center_vertical"
     android:background="?attr/selectableItemBackground"
+    android:foreground="@drawable/fg_item_selected"
     android:clickable="true"
     android:focusable="true">
 

@@ -5,6 +5,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -49,6 +51,8 @@ data class FolderBrowserUiState(
     // Upload đang chờ hoặc đang chạy trong thư mục này (WorkManager).
     val uploads: List<UploadInfo> = emptyList(),
     val isSummarizing: Boolean = false,
+    // Khóa (FileFolderItem.key) các mục đang được chọn; rỗng = không ở chế độ chọn.
+    val selectedKeys: Set<String> = emptySet(),
     // null = chưa biết (chưa đăng nhập hoặc chưa có phản hồi từ listener đầu tiên).
     val syncStatus: SyncStatus? = null
 )
@@ -58,7 +62,7 @@ data class MoveTarget(val folderId: String, val name: String)
 // Sự kiện chỉ xử lý một lần (không phải trạng thái lâu dài), gửi qua Channel.
 sealed interface FolderBrowserEvent {
     data class Message(val text: UiText) : FolderBrowserEvent
-    data class ShowMovePicker(val item: FileFolderItem, val targets: List<MoveTarget>) : FolderBrowserEvent
+    data class ShowMovePicker(val items: List<FileFolderItem>, val targets: List<MoveTarget>) : FolderBrowserEvent
     data class ShowSummary(val summary: String) : FolderBrowserEvent
     data class ShowShares(val item: FileFolderItem, val shares: List<Share>) : FolderBrowserEvent
 }
@@ -88,6 +92,10 @@ class FolderBrowserViewModel @Inject constructor(
     private val sortType = MutableStateFlow(SortType.DATE_NEWEST)
     private val overlay = MutableStateFlow(Overlay())
 
+    // Các mục đang được chọn (chế độ chọn nhiều), theo FileFolderItem.key. Nằm trong ViewModel
+    // nên xoay màn hình không mất lựa chọn.
+    private val selection = MutableStateFlow<Set<String>>(emptySet())
+
     // Upload của thư mục này (cả đang chạy và đã xong), dùng chung cho UiState và việc báo kết quả.
     private val uploads: SharedFlow<List<UploadInfo>> = uploadScheduler.observeUploads(folderId)
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
@@ -101,11 +109,16 @@ class FolderBrowserViewModel @Inject constructor(
         observeOrEmpty { repo.observeFolders(folderId) },
         observeOrEmpty { repo.observeFiles(folderId) },
         combine(query, sortType, ::Pair),
-        combine(overlay, uploads) { overlay, uploads -> overlay to uploads.filterNot { it.isFinished } },
+        combine(overlay, uploads, selection) { overlay, uploads, selection ->
+            Triple(overlay, uploads.filterNot { it.isFinished }, selection)
+        },
         observeSyncStatus()
-    ) { folders, files, (query, sortType), (overlay, activeUploads), syncStatus ->
+    ) { folders, files, (query, sortType), (overlay, activeUploads, selected), syncStatus ->
+        val items = buildItems(folders, files, query, sortType)
         FolderBrowserUiState(
-            items = buildItems(folders, files, query, sortType),
+            items = items,
+            // Bỏ các mục không còn trong danh sách (ví dụ vừa bị xóa từ thiết bị khác).
+            selectedKeys = selected.intersect(items.map { it.key }.toSet()),
             isLoading = false,
             isSearchVisible = overlay.isSearchVisible,
             downloadPercent = overlay.downloadPercent,
@@ -171,9 +184,9 @@ class FolderBrowserViewModel @Inject constructor(
 
     // ============ Thư mục ============
 
-    // moveAfter != null: đang tạo thư mục từ bảng "Di chuyển" -> tạo xong thì chuyển luôn item vào đó,
+    // moveAfter != null: đang tạo thư mục từ bảng "Di chuyển" -> tạo xong thì chuyển luôn các mục vào đó,
     // lỗi thì mở lại bảng Di chuyển để người dùng không mất thao tác đang dở.
-    fun createFolder(name: String, moveAfter: FileFolderItem? = null) {
+    fun createFolder(name: String, moveAfter: List<FileFolderItem>? = null) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) {
             message(UiText.Plain("Tên folder không được để trống"))
@@ -235,30 +248,95 @@ class FolderBrowserViewModel @Inject constructor(
 
     // ============ Di chuyển ============
 
-    fun requestMove(item: FileFolderItem) {
+    fun requestMove(item: FileFolderItem) = requestMove(listOf(item))
+
+    fun requestMove(items: List<FileFolderItem>) {
+        if (items.isEmpty()) return
         viewModelScope.launch {
-            message(UiText.Plain("Đang tải danh sách..."))
             val allFolders = repo.getAllFolders().getOrElse {
                 return@launch message(UiText.error(it, "Không tải được danh sách thư mục"))
             }
             // Không cho chuyển một thư mục vào chính nó hoặc vào thư mục con cháu của nó
             // (bản cũ chỉ loại chính nó -> tạo vòng lặp, cả nhánh biến mất khỏi cây thư mục).
-            val excluded = when (item) {
-                is FileFolderItem.FolderItem -> descendantIds(allFolders, item.folder.id) + item.folder.id
-                is FileFolderItem.FileItem -> emptySet()
-            }
+            val movingFolderIds = items.filterIsInstance<FileFolderItem.FolderItem>().map { it.folder.id }
+            val excluded = movingFolderIds.flatMap { descendantIds(allFolders, it) + it }.toSet()
             val targets = listOf(MoveTarget("", "Thư mục gốc")) +
                 allFolders.filter { it.id !in excluded }.map { MoveTarget(it.id, it.name) }
-            _events.send(FolderBrowserEvent.ShowMovePicker(item, targets))
+            _events.send(FolderBrowserEvent.ShowMovePicker(items, targets))
         }
     }
 
-    fun move(item: FileFolderItem, targetFolderId: String) {
-        when (item) {
-            is FileFolderItem.FileItem ->
-                runAction(UiText.Plain("Đã chuyển tệp"), "Lỗi di chuyển") { repo.moveFile(item.file.id, targetFolderId) }
-            is FileFolderItem.FolderItem ->
-                runAction(UiText.Plain("Đã chuyển thư mục"), "Lỗi di chuyển") { repo.moveFolder(item.folder.id, targetFolderId) }
+    fun move(items: List<FileFolderItem>, targetFolderId: String) {
+        val folderIds = items.filterIsInstance<FileFolderItem.FolderItem>().map { it.folder.id }
+        val fileIds = items.filterIsInstance<FileFolderItem.FileItem>().map { it.file.id }
+        val success = when {
+            items.size > 1 -> "Đã chuyển ${items.size} mục"
+            folderIds.isNotEmpty() -> "Đã chuyển thư mục"
+            else -> "Đã chuyển tệp"
+        }
+        clearSelection()
+        runAction(UiText.Plain(success), "Lỗi di chuyển") { repo.moveItems(folderIds, fileIds, targetFolderId) }
+    }
+
+    // ============ Chọn nhiều ============
+
+    fun toggleSelection(item: FileFolderItem) {
+        selection.update { if (item.key in it) it - item.key else it + item.key }
+    }
+
+    fun selectAll() {
+        selection.value = uiState.value.items.map { it.key }.toSet()
+    }
+
+    fun clearSelection() {
+        selection.value = emptySet()
+    }
+
+    private fun selectedItems(): List<FileFolderItem> =
+        uiState.value.let { state -> state.items.filter { it.key in state.selectedKeys } }
+
+    fun selectedFileCount(): Int = selectedItems().count { it is FileFolderItem.FileItem }
+
+    fun moveSelected() = requestMove(selectedItems())
+
+    // Chuyển các mục đã chọn vào thùng rác (song song); báo số mục lỗi nếu có.
+    fun trashSelected() {
+        val items = selectedItems()
+        if (items.isEmpty()) return
+        clearSelection()
+        viewModelScope.launch {
+            val failures = items.map { item ->
+                async {
+                    when (item) {
+                        is FileFolderItem.FolderItem -> repo.trashFolder(item.folder)
+                        is FileFolderItem.FileItem -> repo.trashFile(item.file)
+                    }
+                }
+            }.awaitAll().mapNotNull { it.exceptionOrNull() }
+            message(
+                if (failures.isEmpty()) {
+                    UiText.Plain("Đã chuyển ${items.size} mục vào thùng rác")
+                } else {
+                    UiText.Plain("Đã xóa ${items.size - failures.size}/${items.size} mục, lỗi: ${failures.first().localizedMessage}")
+                }
+            )
+        }
+    }
+
+    // Tải các file đã chọn vào thư mục người dùng chọn (thư mục con không được tải).
+    fun downloadSelected(treeUri: Uri) {
+        val files = selectedItems().filterIsInstance<FileFolderItem.FileItem>().map { it.file }
+        if (files.isEmpty()) return
+        clearSelection()
+        viewModelScope.launch {
+            overlay.update { it.copy(downloadPercent = 0) }
+            val result = repo.downloadToTree(files, treeUri) { percent ->
+                overlay.update { it.copy(downloadPercent = percent) }
+            }
+            overlay.update { it.copy(downloadPercent = null) }
+            result
+                .onSuccess { message(UiText.Plain("Đã tải xuống $it file")) }
+                .onFailure { message(UiText.Plain("Lỗi tải xuống: ${it.localizedMessage}")) }
         }
     }
 

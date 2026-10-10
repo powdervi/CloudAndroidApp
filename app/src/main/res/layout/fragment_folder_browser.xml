@@ -25,6 +25,7 @@
             android:paddingBottom="12dp">
 
             <LinearLayout
+                android:id="@+id/titleRow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
@@ -74,6 +75,69 @@
                     android:src="@drawable/ic_more"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="More" />
+
+            </LinearLayout>
+
+            <!-- Thanh công cụ khi đang chọn nhiều mục (thay cho hàng tiêu đề) -->
+            <LinearLayout
+                android:id="@+id/selectionBar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:visibility="gone">
+
+                <ImageButton
+                    android:id="@+id/btnCloseSelection"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:src="@drawable/ic_close"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Bỏ chọn" />
+
+                <TextView
+                    android:id="@+id/tvSelectionCount"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="8dp"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                    android:textColor="@color/on_surface" />
+
+                <ImageButton
+                    android:id="@+id/btnSelectAll"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:src="@drawable/ic_select_all"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Chọn tất cả" />
+
+                <ImageButton
+                    android:id="@+id/btnMoveSelected"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="4dp"
+                    android:src="@drawable/ic_move"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Di chuyển" />
+
+                <ImageButton
+                    android:id="@+id/btnDownloadSelected"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="4dp"
+                    android:src="@drawable/ic_download"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Tải xuống" />
+
+                <ImageButton
+                    android:id="@+id/btnDeleteSelected"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="4dp"
+                    android:src="@drawable/ic_delete"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Xóa" />
 
             </LinearLayout>
 

@@ -91,4 +91,6 @@
     <color name="shadow_dark">#25000000</color>
     <color name="shadow_colored_cyan">#4000BCD4</color>
     <color name="shadow_colored_pink">#40FF6B9D</color>
+    <!-- Lớp phủ lên dòng đang được chọn (chế độ chọn nhiều) -->
+    <color name="selection_overlay">#3300BCD4</color>
 </resources>

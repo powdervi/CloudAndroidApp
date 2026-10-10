@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.documentfile.provider.DocumentFile
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
@@ -283,14 +284,31 @@ class FirebaseRepository @Inject constructor(
         dao.getAllFiles(requireUid()).map { it.toModel() }
     }
 
-    suspend fun moveFile(fileId: String, newParentId: String): Result<Unit> = result {
-        firestore.collection("files").document(fileId).update("folderId", newParentId).await()
-        Unit
+    // Di chuyển nhiều mục cùng lúc trong một WriteBatch: hoặc tất cả cùng chuyển, hoặc không mục nào.
+    suspend fun moveItems(folderIds: List<String>, fileIds: List<String>, newParentId: String): Result<Unit> = result {
+        requireUid()
+        val refs = folderIds.map { firestore.collection("folders").document(it) to "parentFolderId" } +
+            fileIds.map { firestore.collection("files").document(it) to "folderId" }
+        // Một WriteBatch tối đa 500 thao tác.
+        refs.chunked(450).forEach { chunk ->
+            val batch = firestore.batch()
+            chunk.forEach { (ref, field) -> batch.update(ref, field, newParentId) }
+            batch.commit().await()
+        }
     }
 
-    suspend fun moveFolder(folderId: String, newParentId: String): Result<Unit> = result {
-        firestore.collection("folders").document(folderId).update("parentFolderId", newParentId).await()
-        Unit
+    // Tải nhiều file vào một thư mục người dùng chọn (ACTION_OPEN_DOCUMENT_TREE).
+    // Trả về số file tải thành công; dừng ở file lỗi đầu tiên.
+    suspend fun downloadToTree(files: List<CloudFile>, treeUri: Uri, onProgress: (Int) -> Unit): Result<Int> = result {
+        val directory = DocumentFile.fromTreeUri(context, treeUri)
+            ?: throw RepositoryException("Không mở được thư mục đã chọn")
+        files.forEachIndexed { index, file ->
+            val target = directory.createFile(file.mimeType.ifEmpty { "application/octet-stream" }, file.name)
+                ?: throw RepositoryException("Không tạo được file ${file.name}")
+            downloadToUri(file, target.uri) { percent -> onProgress((index * 100 + percent) / files.size) }
+                .getOrThrow()
+        }
+        files.size
     }
 
     suspend fun getAllFolders(): Result<List<Folder>> = result {
