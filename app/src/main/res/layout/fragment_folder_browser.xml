@@ -104,6 +104,20 @@
 
         </LinearLayout>
 
+        <!-- Hiện khi đang offline: dữ liệu lấy từ bản lưu cục bộ (Room) -->
+        <TextView
+            android:id="@+id/tvOfflineBanner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/surface_variant"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+            android:textColor="@color/on_surface_variant"
+            android:visibility="gone" />
+
         <FrameLayout
             android:id="@+id/fileContainer"
             android:layout_width="match_parent"

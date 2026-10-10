@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -25,6 +26,7 @@ import necom.eduvn.cloudfolder.data.FirebaseRepository
 import necom.eduvn.cloudfolder.data.ai.GeminiService
 import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Folder
+import necom.eduvn.cloudfolder.data.sync.SyncStatus
 import necom.eduvn.cloudfolder.ui.common.UiText
 import necom.eduvn.cloudfolder.util.DocumentTextExtractor
 import javax.inject.Inject
@@ -40,6 +42,9 @@ data class FolderBrowserUiState(
     val isSearchVisible: Boolean = false,
     val transfer: TransferProgress? = null,
     val isSummarizing: Boolean = false
+,
+    // null = chưa biết (chưa đăng nhập hoặc chưa có phản hồi từ listener đầu tiên).
+    val syncStatus: SyncStatus? = null
 )
 
 data class MoveTarget(val folderId: String, val name: String)
@@ -82,16 +87,17 @@ class FolderBrowserViewModel @Inject constructor(
     val uiState: StateFlow<FolderBrowserUiState> = combine(
         observeOrEmpty { repo.observeFolders(folderId) },
         observeOrEmpty { repo.observeFiles(folderId) },
-        query,
-        sortType,
-        overlay
-    ) { folders, files, query, sortType, overlay ->
+        combine(query, sortType, ::Pair),
+        overlay,
+        observeSyncStatus()
+    ) { folders, files, (query, sortType), overlay, syncStatus ->
         FolderBrowserUiState(
             items = buildItems(folders, files, query, sortType),
             isLoading = false,
             isSearchVisible = overlay.isSearchVisible,
             transfer = overlay.transfer,
-            isSummarizing = overlay.isSummarizing
+            isSummarizing = overlay.isSummarizing,
+            syncStatus = syncStatus
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FolderBrowserUiState())
 
@@ -304,6 +310,11 @@ class FolderBrowserViewModel @Inject constructor(
                 .onFailure { message(UiText.error(it, fallbackError)) }
         }
     }
+
+    // Phát sẵn null để combine ở trên không phải chờ listener Firestore (có thể đang thử lại vì lỗi).
+    private fun observeSyncStatus(): Flow<SyncStatus?> = flow<SyncStatus?> {
+        if (repo.currentUserId() != null) emitAll(repo.observeSyncStatus())
+    }.onStart { emit(null) }.catch { emit(null) }
 
     // Chưa đăng nhập thì trả danh sách rỗng thay vì lỗi; lỗi Firestore thì báo và coi như rỗng.
     private fun <T> observeOrEmpty(source: () -> Flow<List<T>>): Flow<List<T>> = flow {

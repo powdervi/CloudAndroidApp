@@ -37,7 +37,11 @@ import kotlinx.coroutines.launch
 import necom.eduvn.cloudfolder.R
 import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Folder
+import necom.eduvn.cloudfolder.data.sync.SyncStatus
 import necom.eduvn.cloudfolder.databinding.FragmentFolderBrowserBinding
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 // Màn hình duyệt thư mục, dùng cho cả thư mục gốc (destination dashboardFragment) lẫn
 // thư mục con (destination folderDetailFragment). Fragment chỉ lo hiển thị, dialog và
@@ -170,8 +174,22 @@ class FolderBrowserFragment : Fragment() {
         if (state.isSearchVisible && !wasSearchVisible) binding.edtSearch.requestFocus()
         if (!state.isSearchVisible && !binding.edtSearch.text.isNullOrEmpty()) binding.edtSearch.text?.clear()
 
+        renderOfflineBanner(state.syncStatus)
         renderTransfer(state.transfer)
         renderSummarizing(state.isSummarizing)
+    }
+
+    // Đang offline thì cho người dùng biết dữ liệu hiển thị là bản lưu lúc nào.
+    private fun renderOfflineBanner(status: SyncStatus?) {
+        if (status == null || !status.isOffline) {
+            binding.tvOfflineBanner.visibility = View.GONE
+            return
+        }
+        binding.tvOfflineBanner.visibility = View.VISIBLE
+        binding.tvOfflineBanner.text = status.lastSyncedAt?.let {
+            "Đang offline — hiển thị dữ liệu cập nhật lúc " +
+                SimpleDateFormat("HH:mm dd/MM", Locale.getDefault()).format(Date(it))
+        } ?: "Đang offline — chưa có dữ liệu đồng bộ"
     }
 
     private fun renderTransfer(transfer: TransferProgress?) {

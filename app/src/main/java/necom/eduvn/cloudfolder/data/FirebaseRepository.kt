@@ -6,26 +6,32 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.Query
 import com.google.firebase.storage.FirebaseStorage
 import com.google.firebase.storage.StorageMetadata
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import necom.eduvn.cloudfolder.data.local.CloudFolderDao
 import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Folder
+import necom.eduvn.cloudfolder.data.sync.CloudSync
+import necom.eduvn.cloudfolder.data.sync.SyncStatus
+import necom.eduvn.cloudfolder.di.ApplicationScope
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -33,14 +39,18 @@ import javax.inject.Singleton
 class RepositoryException(message: String) : Exception(message)
 
 // Một instance duy nhất cho toàn app, Hilt tự truyền các instance Firebase từ FirebaseModule.
-// Thao tác một lần là suspend fun trả về Result; dữ liệu real-time là Flow (listener Firestore
-// tự gỡ khi bên thu ngừng collect, không cần giữ ListenerRegistration ở Fragment).
+// Thao tác một lần là suspend fun trả về Result. Dữ liệu để hiển thị (danh sách, thùng rác,
+// thống kê) đọc từ Room - bản sao cục bộ do CloudSync giữ đồng bộ với Firestore - nên vẫn
+// xem được khi offline. Thao tác ghi đi thẳng lên Firestore rồi tự chảy ngược về Room qua CloudSync.
 @Singleton
 class FirebaseRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val auth: FirebaseAuth,
     private val firestore: FirebaseFirestore,
-    private val storage: FirebaseStorage
+    private val storage: FirebaseStorage,
+    private val dao: CloudFolderDao,
+    private val sync: CloudSync,
+    @ApplicationScope private val appScope: CoroutineScope
 ) {
 
     fun currentUserId(): String? = auth.currentUser?.uid
@@ -71,6 +81,16 @@ class FirebaseRepository @Inject constructor(
 
     fun logout() {
         auth.signOut()
+        // Xóa bản sao cục bộ để tài khoản đăng nhập sau không thấy dữ liệu của tài khoản này.
+        appScope.launch { dao.clearAll() }
+    }
+
+    // Trạng thái đồng bộ của dữ liệu đang hiển thị (đang offline? lần cuối đồng bộ lúc nào?).
+    fun observeSyncStatus(): Flow<SyncStatus> = flow { emitAll(sync.syncStatus(requireUid())) }
+
+    // Đọc từ Room và giữ listener Firestore chạy trong lúc đang được quan sát.
+    private fun <T> observeLocal(query: (uid: String) -> Flow<T>): Flow<T> = flow {
+        emitAll(sync.whileSyncing(query(requireUid())))
     }
 
 
@@ -92,23 +112,8 @@ class FirebaseRepository @Inject constructor(
         docRef.id
     }
 
-    fun observeFolders(parentFolderId: String = ""): Flow<List<Folder>> = callbackFlow {
-        val uid = requireUid()
-        val registration = firestore.collection("folders")
-            .whereEqualTo("ownerId", uid)
-            .whereEqualTo("parentFolderId", parentFolderId)
-            .orderBy("createdAt", Query.Direction.DESCENDING)
-            .addSnapshotListener { snapshot, error ->
-                if (error != null) {
-                    close(error)
-                    return@addSnapshotListener
-                }
-                val data = snapshot?.documents?.mapNotNull { doc ->
-                    doc.toObject(Folder::class.java)
-                }.orEmpty().filter { !it.isDeleted }
-                trySend(data)
-            }
-        awaitClose { registration.remove() }
+    fun observeFolders(parentFolderId: String = ""): Flow<List<Folder>> = observeLocal { uid ->
+        dao.observeFolders(uid, parentFolderId).map { rows -> rows.map { it.toModel() } }
     }
 
     suspend fun updateFolderName(folderId: String, newName: String): Result<Unit> = result {
@@ -117,23 +122,8 @@ class FirebaseRepository @Inject constructor(
         Unit
     }
 
-    fun observeFiles(folderId: String = ""): Flow<List<CloudFile>> = callbackFlow {
-        val uid = requireUid()
-        val registration = firestore.collection("files")
-            .whereEqualTo("ownerId", uid)
-            .whereEqualTo("folderId", folderId)
-            .orderBy("createdAt", Query.Direction.DESCENDING)
-            .addSnapshotListener { snapshot, error ->
-                if (error != null) {
-                    close(error)
-                    return@addSnapshotListener
-                }
-                val data = snapshot?.documents?.mapNotNull { doc ->
-                    doc.toObject(CloudFile::class.java)
-                }.orEmpty().filter { !it.isDeleted }
-                trySend(data)
-            }
-        awaitClose { registration.remove() }
+    fun observeFiles(folderId: String = ""): Flow<List<CloudFile>> = observeLocal { uid ->
+        dao.observeFiles(uid, folderId).map { rows -> rows.map { it.toModel() } }
     }
 
     suspend fun uploadFile(
@@ -263,13 +253,9 @@ class FirebaseRepository @Inject constructor(
         Unit
     }
 
+    // Đọc từ Room: trả về ngay kể cả khi offline (dữ liệu của lần đồng bộ gần nhất).
     suspend fun getAllFiles(): Result<List<CloudFile>> = result {
-        val uid = requireUid()
-        firestore.collection("files")
-            .whereEqualTo("ownerId", uid)
-            .get().await()
-            .toObjects(CloudFile::class.java)
-            .filter { !it.isDeleted }
+        dao.getAllFiles(requireUid()).map { it.toModel() }
     }
 
     suspend fun moveFile(fileId: String, newParentId: String): Result<Unit> = result {
@@ -282,15 +268,8 @@ class FirebaseRepository @Inject constructor(
         Unit
     }
 
-    // Trước đây lỗi bị nuốt thành danh sách rỗng (UI hiện "0 thư mục" khi mất mạng);
-    // giờ lỗi được trả về để màn hình phân biệt "không có dữ liệu" với "tải thất bại".
     suspend fun getAllFolders(): Result<List<Folder>> = result {
-        val uid = requireUid()
-        firestore.collection("folders")
-            .whereEqualTo("ownerId", uid)
-            .get().await()
-            .toObjects(Folder::class.java)
-            .filter { !it.isDeleted }
+        dao.getAllFolders(requireUid()).map { it.toModel() }
     }
 
     suspend fun updateFileSummary(fileId: String, summary: String): Result<Unit> = result {
@@ -436,40 +415,12 @@ class FirebaseRepository @Inject constructor(
 
     // Chỉ hiện các mục người dùng CHỦ ĐỘNG xóa (deletedAt > 0) trong màn Thùng rác,
     // không hiện từng folder/file con bị kéo theo khi cha của nó bị xóa.
-    fun observeTrashedFolders(): Flow<List<Folder>> = callbackFlow {
-        val uid = requireUid()
-        val registration = firestore.collection("folders")
-            .whereEqualTo("ownerId", uid)
-            .whereEqualTo("isDeleted", true)
-            .addSnapshotListener { snapshot, error ->
-                if (error != null) {
-                    close(error)
-                    return@addSnapshotListener
-                }
-                val data = snapshot?.toObjects(Folder::class.java).orEmpty()
-                    .filter { it.deletedAt > 0 }
-                    .sortedByDescending { it.deletedAt }
-                trySend(data)
-            }
-        awaitClose { registration.remove() }
+    fun observeTrashedFolders(): Flow<List<Folder>> = observeLocal { uid ->
+        dao.observeTrashedFolders(uid).map { rows -> rows.map { it.toModel() } }
     }
 
-    fun observeTrashedFiles(): Flow<List<CloudFile>> = callbackFlow {
-        val uid = requireUid()
-        val registration = firestore.collection("files")
-            .whereEqualTo("ownerId", uid)
-            .whereEqualTo("isDeleted", true)
-            .addSnapshotListener { snapshot, error ->
-                if (error != null) {
-                    close(error)
-                    return@addSnapshotListener
-                }
-                val data = snapshot?.toObjects(CloudFile::class.java).orEmpty()
-                    .filter { it.deletedAt > 0 }
-                    .sortedByDescending { it.deletedAt }
-                trySend(data)
-            }
-        awaitClose { registration.remove() }
+    fun observeTrashedFiles(): Flow<List<CloudFile>> = observeLocal { uid ->
+        dao.observeTrashedFiles(uid).map { rows -> rows.map { it.toModel() } }
     }
 
     // Duyệt đệ quy toàn bộ cây con của một folder (không bao gồm chính nó), các nhánh chạy song song.
