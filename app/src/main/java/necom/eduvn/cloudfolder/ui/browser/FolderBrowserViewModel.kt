@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -27,22 +29,24 @@ import necom.eduvn.cloudfolder.data.ai.GeminiService
 import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Folder
 import necom.eduvn.cloudfolder.data.sync.SyncStatus
+import necom.eduvn.cloudfolder.data.upload.UploadInfo
+import necom.eduvn.cloudfolder.data.upload.UploadScheduler
+import necom.eduvn.cloudfolder.data.upload.UploadState
 import necom.eduvn.cloudfolder.ui.common.UiText
 import necom.eduvn.cloudfolder.util.DocumentTextExtractor
 import javax.inject.Inject
 
 enum class SortType { NAME_ASC, NAME_DESC, DATE_NEWEST, DATE_OLDEST, SIZE_LARGEST, SIZE_SMALLEST }
 
-// Tiến độ upload/tải xuống đang chạy (null trong UiState = không có gì đang chạy).
-data class TransferProgress(val isUpload: Boolean, val percent: Int)
-
 data class FolderBrowserUiState(
     val items: List<FileFolderItem> = emptyList(),
     val isLoading: Boolean = true,
     val isSearchVisible: Boolean = false,
-    val transfer: TransferProgress? = null,
-    val isSummarizing: Boolean = false
-,
+    // % tải xuống đang chạy (null = không tải xuống).
+    val downloadPercent: Int? = null,
+    // Upload đang chờ hoặc đang chạy trong thư mục này (WorkManager).
+    val uploads: List<UploadInfo> = emptyList(),
+    val isSummarizing: Boolean = false,
     // null = chưa biết (chưa đăng nhập hoặc chưa có phản hồi từ listener đầu tiên).
     val syncStatus: SyncStatus? = null
 )
@@ -62,7 +66,8 @@ sealed interface FolderBrowserEvent {
 class FolderBrowserViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val repo: FirebaseRepository,
-    private val gemini: GeminiService
+    private val gemini: GeminiService,
+    private val uploadScheduler: UploadScheduler
 ) : ViewModel() {
 
     val folderId: String = savedStateHandle.get<String>("folderId").orEmpty()
@@ -71,13 +76,17 @@ class FolderBrowserViewModel @Inject constructor(
 
     private data class Overlay(
         val isSearchVisible: Boolean = false,
-        val transfer: TransferProgress? = null,
+        val downloadPercent: Int? = null,
         val isSummarizing: Boolean = false
     )
 
     private val query = MutableStateFlow("")
     private val sortType = MutableStateFlow(SortType.DATE_NEWEST)
     private val overlay = MutableStateFlow(Overlay())
+
+    // Upload của thư mục này (cả đang chạy và đã xong), dùng chung cho UiState và việc báo kết quả.
+    private val uploads: SharedFlow<List<UploadInfo>> = uploadScheduler.observeUploads(folderId)
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
     private val _events = Channel<FolderBrowserEvent>(Channel.BUFFERED)
     val events: Flow<FolderBrowserEvent> = _events.receiveAsFlow()
@@ -88,14 +97,15 @@ class FolderBrowserViewModel @Inject constructor(
         observeOrEmpty { repo.observeFolders(folderId) },
         observeOrEmpty { repo.observeFiles(folderId) },
         combine(query, sortType, ::Pair),
-        overlay,
+        combine(overlay, uploads) { overlay, uploads -> overlay to uploads.filterNot { it.isFinished } },
         observeSyncStatus()
-    ) { folders, files, (query, sortType), overlay, syncStatus ->
+    ) { folders, files, (query, sortType), (overlay, activeUploads), syncStatus ->
         FolderBrowserUiState(
             items = buildItems(folders, files, query, sortType),
             isLoading = false,
             isSearchVisible = overlay.isSearchVisible,
-            transfer = overlay.transfer,
+            downloadPercent = overlay.downloadPercent,
+            uploads = activeUploads,
             isSummarizing = overlay.isSummarizing,
             syncStatus = syncStatus
         )
@@ -115,6 +125,27 @@ class FolderBrowserViewModel @Inject constructor(
     init {
         // Dọn ngầm các mục trong thùng rác đã quá hạn lưu trữ, không cần báo người dùng.
         if (isRoot) viewModelScope.launch { repo.purgeExpiredTrash() }
+        viewModelScope.launch { reportFinishedUploads() }
+    }
+
+    // Báo Toast khi một upload vừa xong/thất bại. Upload đã kết thúc từ trước khi mở màn hình
+    // (WorkManager còn giữ lịch sử) thì bỏ qua, chỉ báo những cái kết thúc trong lúc đang xem.
+    private suspend fun reportFinishedUploads() {
+        var reported: Set<java.util.UUID>? = null
+        uploads.collect { list ->
+            val finished = list.filter { it.isFinished }
+            val alreadyReported = reported
+            if (alreadyReported != null) {
+                finished.filter { it.id !in alreadyReported }.forEach { upload ->
+                    if (upload.state == UploadState.SUCCEEDED) {
+                        message(UiText.Plain("Đã tải lên: ${upload.fileName}"))
+                    } else {
+                        message(UiText.Plain("Tải lên thất bại: ${upload.fileName}" + (upload.error?.let { " ($it)" } ?: "")))
+                    }
+                }
+            }
+            reported = finished.map { it.id }.toSet()
+        }
     }
 
     // ============ Tìm kiếm & sắp xếp ============
@@ -177,27 +208,19 @@ class FolderBrowserViewModel @Inject constructor(
     fun trashFile(file: CloudFile) =
         runAction(UiText.Resource(R.string.moved_to_trash), "Lỗi xóa file") { repo.trashFile(file) }
 
-    // Chạy trong viewModelScope nên không bị hủy khi xoay màn hình (bản cũ chạy theo Fragment).
+    // Đưa vào hàng đợi WorkManager: upload chạy nền, sống sót khi thoát app và chờ có mạng.
     fun upload(uri: Uri) {
-        viewModelScope.launch {
-            overlay.update { it.copy(transfer = TransferProgress(isUpload = true, percent = 0)) }
-            val result = repo.uploadFile(folderId, uri) { percent ->
-                overlay.update { it.copy(transfer = TransferProgress(isUpload = true, percent = percent)) }
-            }
-            overlay.update { it.copy(transfer = null) }
-            result
-                .onSuccess { message(UiText.Resource(R.string.upload_success)) }
-                .onFailure { message(it.localizedMessage?.let(UiText::Plain) ?: UiText.Resource(R.string.upload_failed)) }
-        }
+        uploadScheduler.enqueue(uri, folderId)
+        message(UiText.Plain("Đã thêm vào hàng đợi tải lên"))
     }
 
     fun download(file: CloudFile, destinationUri: Uri) {
         viewModelScope.launch {
-            overlay.update { it.copy(transfer = TransferProgress(isUpload = false, percent = 0)) }
+            overlay.update { it.copy(downloadPercent = 0) }
             val result = repo.downloadToUri(file, destinationUri) { percent ->
-                overlay.update { it.copy(transfer = TransferProgress(isUpload = false, percent = percent)) }
+                overlay.update { it.copy(downloadPercent = percent) }
             }
-            overlay.update { it.copy(transfer = null) }
+            overlay.update { it.copy(downloadPercent = null) }
             result
                 .onSuccess { message(UiText.Resource(R.string.file_downloaded)) }
                 .onFailure { message(UiText.Plain("Lỗi tải xuống: ${it.localizedMessage}")) }

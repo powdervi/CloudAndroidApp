@@ -1,10 +1,12 @@
 package necom.eduvn.cloudfolder.ui.browser
 
+import android.Manifest
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -38,6 +40,8 @@ import necom.eduvn.cloudfolder.R
 import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Folder
 import necom.eduvn.cloudfolder.data.sync.SyncStatus
+import necom.eduvn.cloudfolder.data.upload.UploadInfo
+import necom.eduvn.cloudfolder.data.upload.UploadState
 import necom.eduvn.cloudfolder.databinding.FragmentFolderBrowserBinding
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -66,11 +70,15 @@ class FolderBrowserFragment : Fragment() {
     )
 
     // Các dialog "đang xử lý" được dựng theo UiState, giữ tham chiếu để cập nhật/đóng.
-    private var transferDialog: AlertDialog? = null
-    private var transferProgressBar: ProgressBar? = null
-    private var transferPercentView: TextView? = null
+    private var downloadDialog: AlertDialog? = null
+    private var downloadProgressBar: ProgressBar? = null
+    private var downloadPercentView: TextView? = null
     private var summarizingDialog: AlertDialog? = null
     private var downloadReceiver: BroadcastReceiver? = null
+
+    // Xin quyền thông báo (Android 13+) để báo kết quả upload chạy nền; từ chối thì app vẫn upload bình thường.
+    private val notificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     private val filePicker =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -79,7 +87,7 @@ class FolderBrowserFragment : Fragment() {
                     requireContext().contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 } catch (_: SecurityException) {
                 }
-                viewModel.upload(it)
+                upload(it)
             }
         }
 
@@ -95,8 +103,7 @@ class FolderBrowserFragment : Fragment() {
                 return@registerForActivityResult
             }
             viewModel.pendingPhotoUri = null
-            Toast.makeText(requireContext(), "Đang tải ảnh lên...", Toast.LENGTH_SHORT).show()
-            viewModel.upload(photoUri)
+            upload(photoUri)
         }
 
     @Suppress("DEPRECATION")
@@ -175,7 +182,8 @@ class FolderBrowserFragment : Fragment() {
         if (!state.isSearchVisible && !binding.edtSearch.text.isNullOrEmpty()) binding.edtSearch.text?.clear()
 
         renderOfflineBanner(state.syncStatus)
-        renderTransfer(state.transfer)
+        renderUploads(state.uploads)
+        renderDownload(state.downloadPercent)
         renderSummarizing(state.isSummarizing)
     }
 
@@ -192,24 +200,32 @@ class FolderBrowserFragment : Fragment() {
         } ?: "Đang offline — chưa có dữ liệu đồng bộ"
     }
 
-    private fun renderTransfer(transfer: TransferProgress?) {
-        if (transfer == null) {
-            transferDialog?.dismiss()
-            transferDialog = null
+    // Upload chạy nền nên không chặn màn hình bằng dialog, chỉ hiện một dòng trạng thái.
+    private fun renderUploads(uploads: List<UploadInfo>) {
+        binding.tvUploads.visibility = if (uploads.isEmpty()) View.GONE else View.VISIBLE
+        binding.tvUploads.text = "Đang tải lên: " + uploads.joinToString(" · ") { upload ->
+            if (upload.state == UploadState.RUNNING) "${upload.fileName} ${upload.progress}%" else "${upload.fileName} (đang chờ)"
+        }
+    }
+
+    private fun renderDownload(percent: Int?) {
+        if (percent == null) {
+            downloadDialog?.dismiss()
+            downloadDialog = null
             return
         }
-        if (transferDialog == null) {
+        if (downloadDialog == null) {
             val dialogView = layoutInflater.inflate(R.layout.dialog_upload_progress, null)
-            transferProgressBar = dialogView.findViewById<ProgressBar>(R.id.progressBar).apply { max = 100 }
-            transferPercentView = dialogView.findViewById(R.id.tvPercent)
-            transferDialog = MaterialAlertDialogBuilder(requireContext())
-                .setTitle(if (transfer.isUpload) getString(R.string.upload_file) else "Đang tải xuống...")
+            downloadProgressBar = dialogView.findViewById<ProgressBar>(R.id.progressBar).apply { max = 100 }
+            downloadPercentView = dialogView.findViewById(R.id.tvPercent)
+            downloadDialog = MaterialAlertDialogBuilder(requireContext())
+                .setTitle("Đang tải xuống...")
                 .setView(dialogView)
                 .setCancelable(false)
                 .show()
         }
-        transferProgressBar?.progress = transfer.percent
-        transferPercentView?.text = "${transfer.percent}%"
+        downloadProgressBar?.progress = percent
+        downloadPercentView?.text = "$percent%"
     }
 
     private fun renderSummarizing(isSummarizing: Boolean) {
@@ -351,6 +367,15 @@ class FolderBrowserFragment : Fragment() {
 
     // ============ Upload / chụp ảnh / tải xuống / mở ============
 
+    private fun upload(uri: Uri) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        viewModel.upload(uri)
+    }
+
     private fun selectFile() {
         filePicker.launch(
             arrayOf(
@@ -458,8 +483,8 @@ class FolderBrowserFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         // Đóng dialog đang mở để không rò rỉ window; UiState sẽ dựng lại khi view được tạo lại.
-        transferDialog?.dismiss()
-        transferDialog = null
+        downloadDialog?.dismiss()
+        downloadDialog = null
         summarizingDialog?.dismiss()
         summarizingDialog = null
         _binding = null
