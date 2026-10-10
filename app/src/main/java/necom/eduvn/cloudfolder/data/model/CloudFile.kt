@@ -22,6 +22,8 @@ data class CloudFile(
     // hoặc không nhận diện được chữ nào. Dùng để tìm kiếm theo nội dung ảnh.
     val extractedText: String = "",
     // Bản tóm tắt do AI (Gemini) tạo từ extractedText, lưu cache để không phải gọi lại API.
-    val summary: String = ""
+    val summary: String = "",
+    // uid những người được xem file này (xem Folder.sharedWith).
+    val sharedWith: List<String> = emptyList()
 )
 

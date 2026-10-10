@@ -45,6 +45,9 @@
             android:id="@+id/action_dashboard_to_trash"
             app:destination="@id/trashFragment" />
         <action
+            android:id="@+id/action_dashboard_to_shared"
+            app:destination="@id/sharedBrowserFragment" />
+        <action
             android:id="@+id/action_dashboard_to_aiSearch"
             app:destination="@id/aiSearchFragment" />
         <action
@@ -71,6 +74,24 @@
         <action
             android:id="@+id/action_aiSearch_to_folderDetail"
             app:destination="@id/folderDetailFragment" />
+    </fragment>
+
+    <!-- "Được chia sẻ với tôi": folderId rỗng = danh sách gốc; khác rỗng = nội dung thư mục được chia sẻ -->
+    <fragment
+        android:id="@+id/sharedBrowserFragment"
+        android:name="necom.eduvn.cloudfolder.ui.shared.SharedBrowserFragment"
+        android:label="Được chia sẻ với tôi">
+        <argument
+            android:name="folderId"
+            android:defaultValue=""
+            app:argType="string" />
+        <argument
+            android:name="folderName"
+            android:defaultValue=""
+            app:argType="string" />
+        <action
+            android:id="@+id/action_shared_to_shared"
+            app:destination="@id/sharedBrowserFragment" />
     </fragment>
 
     <fragment

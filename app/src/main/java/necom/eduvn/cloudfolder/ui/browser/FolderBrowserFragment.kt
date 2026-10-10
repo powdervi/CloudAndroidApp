@@ -39,10 +39,12 @@ import kotlinx.coroutines.launch
 import necom.eduvn.cloudfolder.R
 import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Folder
+import necom.eduvn.cloudfolder.data.model.Share
 import necom.eduvn.cloudfolder.data.sync.SyncStatus
 import necom.eduvn.cloudfolder.data.upload.UploadInfo
 import necom.eduvn.cloudfolder.data.upload.UploadState
 import necom.eduvn.cloudfolder.databinding.FragmentFolderBrowserBinding
+import necom.eduvn.cloudfolder.util.FormatUtils
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -66,7 +68,9 @@ class FolderBrowserFragment : Fragment() {
         onFolderEdit = { folder -> showRenameDialog(R.string.edit_folder, R.layout.dialog_create_folder, R.id.edtFolderName, folder.name) { viewModel.renameFolder(folder, it) } },
         onFolderDelete = { folder -> confirm(R.string.delete_folder, R.string.delete_folder_confirm) { viewModel.trashFolder(folder) } },
         onFileSummarize = { file -> viewModel.summarize(file) },
-        onItemMove = { item -> viewModel.requestMove(item) }
+        onItemMove = { item -> viewModel.requestMove(item) },
+        onItemShare = { item -> showShareDialog(item) },
+        subtitleFor = { item -> sharedSubtitle(item) }
     )
 
     // Các dialog "đang xử lý" được dựng theo UiState, giữ tham chiếu để cập nhật/đóng.
@@ -246,6 +250,7 @@ class FolderBrowserFragment : Fragment() {
             is FolderBrowserEvent.Message ->
                 Toast.makeText(requireContext(), event.text.asString(requireContext()), Toast.LENGTH_LONG).show()
             is FolderBrowserEvent.ShowMovePicker -> showMovePicker(event.item, event.targets)
+            is FolderBrowserEvent.ShowShares -> showSharesDialog(event.shares)
             is FolderBrowserEvent.ShowSummary ->
                 MaterialAlertDialogBuilder(requireContext())
                     .setTitle(R.string.ai_summary_title)
@@ -264,6 +269,7 @@ class FolderBrowserFragment : Fragment() {
             when (item.itemId) {
                 R.id.action_statistics -> findNavController().navigate(R.id.action_dashboard_to_statistics)
                 R.id.action_trash -> findNavController().navigate(R.id.action_dashboard_to_trash)
+                R.id.action_shared_with_me -> findNavController().navigate(R.id.action_dashboard_to_shared)
                 R.id.action_ai_assistant -> findNavController().navigate(R.id.action_dashboard_to_aiSearch)
                 R.id.action_logout -> {
                     viewModel.logout()
@@ -344,6 +350,15 @@ class FolderBrowserFragment : Fragment() {
             .show()
     }
 
+    private fun confirm(title: String, message: String, onConfirmed: () -> Unit) {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton(R.string.yes) { _, _ -> onConfirmed() }
+            .setNegativeButton(R.string.no, null)
+            .show()
+    }
+
     private fun confirm(title: Int, message: Int, onConfirmed: () -> Unit) {
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(title)
@@ -363,6 +378,49 @@ class FolderBrowserFragment : Fragment() {
             // Tạo thư mục mới ngay trong bảng Di chuyển, tạo xong thì chuyển luôn item vào đó.
             .setNeutralButton("Thư mục mới +") { _, _ -> showCreateFolderDialog(moveAfter = item) }
             .show()
+    }
+
+    // ============ Chia sẻ ============
+
+    private fun showShareDialog(item: FileFolderItem) {
+        val name = when (item) {
+            is FileFolderItem.FolderItem -> item.folder.name
+            is FileFolderItem.FileItem -> item.file.name
+        }
+        val input = layoutInflater.inflate(R.layout.dialog_share, null)
+        val edtEmail: TextInputEditText = input.findViewById(R.id.edtEmail)
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Chia sẻ \"$name\"")
+            .setMessage("Người nhận chỉ xem và tải xuống được, không sửa hay xóa được.")
+            .setView(input)
+            .setPositiveButton("Chia sẻ") { _, _ -> viewModel.share(item, edtEmail.text?.toString().orEmpty()) }
+            .setNegativeButton(R.string.cancel, null)
+            .setNeutralButton("Đã chia sẻ với...") { _, _ -> viewModel.showShares(item) }
+            .show()
+    }
+
+    // Danh sách người đang được chia sẻ; bấm vào một người để gỡ chia sẻ.
+    private fun showSharesDialog(shares: List<Share>) {
+        if (shares.isEmpty()) {
+            Toast.makeText(requireContext(), "Chưa chia sẻ cho ai", Toast.LENGTH_SHORT).show()
+            return
+        }
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Đang chia sẻ với (bấm để gỡ)")
+            .setItems(shares.map { it.sharedWithEmail }.toTypedArray()) { _, which ->
+                val share = shares[which]
+                confirm("Gỡ chia sẻ", "Gỡ quyền xem của ${share.sharedWithEmail}?") { viewModel.unshare(share) }
+            }
+            .setNegativeButton(R.string.close, null)
+            .show()
+    }
+
+    // Đánh dấu mục đang được chia sẻ cho người khác ngay trên dòng phụ.
+    private fun sharedSubtitle(item: FileFolderItem): String? = when (item) {
+        is FileFolderItem.FolderItem -> item.folder.takeIf { it.sharedWith.isNotEmpty() }
+            ?.let { "${FormatUtils.formatDate(it.createdAt)} · Đã chia sẻ" }
+        is FileFolderItem.FileItem -> item.file.takeIf { it.sharedWith.isNotEmpty() }
+            ?.let { "${FormatUtils.formatDate(it.createdAt)} | ${FormatUtils.readableSize(it.sizeBytes)} · Đã chia sẻ" }
     }
 
     // ============ Upload / chụp ảnh / tải xuống / mở ============

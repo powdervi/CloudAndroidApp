@@ -22,7 +22,12 @@ class FileFolderAdapter(
     private val onFolderEdit: (Folder) -> Unit = {},
     private val onFolderDelete: (Folder) -> Unit = {},
     private val onFileSummarize: (CloudFile) -> Unit = {},
-    private val onItemMove: (FileFolderItem) -> Unit
+    private val onItemMove: (FileFolderItem) -> Unit,
+    private val onItemShare: (FileFolderItem) -> Unit = {},
+    // Chế độ chỉ xem (mục được người khác chia sẻ): ẩn nút menu thao tác.
+    private val readOnly: Boolean = false,
+    // Thay dòng phụ mặc định (ngày tạo / ngày + dung lượng); trả null để giữ mặc định.
+    private val subtitleFor: ((FileFolderItem) -> String?)? = null
 ) : ListAdapter<FileFolderItem, RecyclerView.ViewHolder>(Diff) {
 
     object Diff : DiffUtil.ItemCallback<FileFolderItem>() {
@@ -82,7 +87,8 @@ class FileFolderAdapter(
 
         fun bind(folder: Folder) {
             binding.tvName.text = folder.name
-            binding.tvDate.text = FormatUtils.formatDate(folder.createdAt)
+            binding.tvDate.text = subtitleFor?.invoke(FileFolderItem.FolderItem(folder)) ?: FormatUtils.formatDate(folder.createdAt)
+            binding.btnMenu.visibility = if (readOnly) ViewGroup.GONE else ViewGroup.VISIBLE
             binding.root.setOnClickListener { onFolderClick(folder) }
 
             binding.btnMenu.setOnClickListener { view ->
@@ -92,6 +98,7 @@ class FileFolderAdapter(
                 // --- THÊM DÒNG NÀY: Chèn nút Di chuyển vào menu ---
                 // ID 999, Order 3 (hiện sau nút Xóa)
                 popup.menu.add(0, 999, 3, "Di chuyển")
+                popup.menu.add(0, MENU_SHARE, 4, "Chia sẻ")
                 // ------------------------------------------------
 
                 popup.setOnMenuItemClickListener { menuItem ->
@@ -109,6 +116,10 @@ class FileFolderAdapter(
                             onItemMove(FileFolderItem.FolderItem(folder))
                             true
                         }
+                        MENU_SHARE -> {
+                            onItemShare(FileFolderItem.FolderItem(folder))
+                            true
+                        }
                         // ----------------------------------------------
                         else -> false
                     }
@@ -124,7 +135,8 @@ class FileFolderAdapter(
             binding.tvName.text = file.name
             val date = FormatUtils.formatDate(file.createdAt)
             val size = FormatUtils.readableSize(file.sizeBytes)
-            binding.tvMeta.text = "$date | $size"
+            binding.tvMeta.text = subtitleFor?.invoke(FileFolderItem.FileItem(file)) ?: "$date | $size"
+            binding.btnMenu.visibility = if (readOnly) ViewGroup.GONE else ViewGroup.VISIBLE
 
             // Check if file is image or video
             val isImageOrVideo = FormatUtils.isImageOrVideo(file.mimeType)
@@ -160,6 +172,7 @@ class FileFolderAdapter(
 
                 // --- THÊM DÒNG NÀY: Chèn nút Di chuyển vào menu ---
                 popup.menu.add(0, 999, 4, "Di chuyển")
+                popup.menu.add(0, MENU_SHARE, 5, "Chia sẻ")
                 // ------------------------------------------------
 
                 popup.setOnMenuItemClickListener { menuItem ->
@@ -185,6 +198,10 @@ class FileFolderAdapter(
                             onItemMove(FileFolderItem.FileItem(file))
                             true
                         }
+                        MENU_SHARE -> {
+                            onItemShare(FileFolderItem.FileItem(file))
+                            true
+                        }
                         // ----------------------------------------------
                         else -> false
                     }
@@ -197,6 +214,7 @@ class FileFolderAdapter(
     companion object {
         private const val VIEW_TYPE_FOLDER = 0
         private const val VIEW_TYPE_FILE = 1
+        private const val MENU_SHARE = 998
     }
 }
 

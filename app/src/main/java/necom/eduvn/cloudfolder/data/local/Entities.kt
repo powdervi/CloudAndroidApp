@@ -3,6 +3,7 @@ package necom.eduvn.cloudfolder.data.local
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import androidx.room.TypeConverter
 import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Folder
 
@@ -15,7 +16,8 @@ data class FolderEntity(
     val ownerId: String,
     val parentFolderId: String,
     val isDeleted: Boolean,
-    val deletedAt: Long
+    val deletedAt: Long,
+    val sharedWith: List<String>
 ) {
     fun toModel() = Folder(
         id = id,
@@ -24,7 +26,8 @@ data class FolderEntity(
         ownerId = ownerId,
         parentFolderId = parentFolderId,
         isDeleted = isDeleted,
-        deletedAt = deletedAt
+        deletedAt = deletedAt,
+        sharedWith = sharedWith
     )
 
     companion object {
@@ -35,7 +38,8 @@ data class FolderEntity(
             ownerId = folder.ownerId,
             parentFolderId = folder.parentFolderId,
             isDeleted = folder.isDeleted,
-            deletedAt = folder.deletedAt
+            deletedAt = folder.deletedAt,
+            sharedWith = folder.sharedWith
         )
     }
 }
@@ -55,7 +59,8 @@ data class FileEntity(
     val isDeleted: Boolean,
     val deletedAt: Long,
     val extractedText: String,
-    val summary: String
+    val summary: String,
+    val sharedWith: List<String>
 ) {
     fun toModel() = CloudFile(
         id = id,
@@ -70,7 +75,8 @@ data class FileEntity(
         isDeleted = isDeleted,
         deletedAt = deletedAt,
         extractedText = extractedText,
-        summary = summary
+        summary = summary,
+        sharedWith = sharedWith
     )
 
     companion object {
@@ -87,7 +93,8 @@ data class FileEntity(
             isDeleted = file.isDeleted,
             deletedAt = file.deletedAt,
             extractedText = file.extractedText,
-            summary = file.summary
+            summary = file.summary,
+            sharedWith = file.sharedWith
         )
     }
 }
@@ -98,3 +105,16 @@ data class SyncInfoEntity(
     @PrimaryKey val ownerId: String,
     val lastSyncedAt: Long
 )
+
+// Room không lưu trực tiếp List<String>: gộp thành một chuỗi, phân cách bằng ký tự không thể có trong uid.
+class Converters {
+    @TypeConverter
+    fun fromList(values: List<String>): String = values.joinToString(SEPARATOR)
+
+    @TypeConverter
+    fun toList(value: String): List<String> = if (value.isEmpty()) emptyList() else value.split(SEPARATOR)
+
+    private companion object {
+        const val SEPARATOR = "\u001F"
+    }
+}

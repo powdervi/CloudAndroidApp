@@ -35,7 +35,8 @@ class AiSearchFragment : Fragment() {
         onFileEdit = {},
         onFileDelete = {},
         onFileDownload = {},
-        onItemMove = {}
+        onItemMove = {},
+        readOnly = true
     )
 
     override fun onCreateView(

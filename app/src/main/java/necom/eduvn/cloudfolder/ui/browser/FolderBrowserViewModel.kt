@@ -25,9 +25,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import necom.eduvn.cloudfolder.R
 import necom.eduvn.cloudfolder.data.FirebaseRepository
+import necom.eduvn.cloudfolder.data.ShareRepository
 import necom.eduvn.cloudfolder.data.ai.GeminiService
 import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Folder
+import necom.eduvn.cloudfolder.data.model.Share
 import necom.eduvn.cloudfolder.data.sync.SyncStatus
 import necom.eduvn.cloudfolder.data.upload.UploadInfo
 import necom.eduvn.cloudfolder.data.upload.UploadScheduler
@@ -58,6 +60,7 @@ sealed interface FolderBrowserEvent {
     data class Message(val text: UiText) : FolderBrowserEvent
     data class ShowMovePicker(val item: FileFolderItem, val targets: List<MoveTarget>) : FolderBrowserEvent
     data class ShowSummary(val summary: String) : FolderBrowserEvent
+    data class ShowShares(val item: FileFolderItem, val shares: List<Share>) : FolderBrowserEvent
 }
 
 // ViewModel dùng chung cho thư mục gốc (Dashboard) và mọi thư mục con: chỉ khác nhau ở folderId,
@@ -67,7 +70,8 @@ class FolderBrowserViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val repo: FirebaseRepository,
     private val gemini: GeminiService,
-    private val uploadScheduler: UploadScheduler
+    private val uploadScheduler: UploadScheduler,
+    private val shareRepo: ShareRepository
 ) : ViewModel() {
 
     val folderId: String = savedStateHandle.get<String>("folderId").orEmpty()
@@ -125,6 +129,8 @@ class FolderBrowserViewModel @Inject constructor(
     init {
         // Dọn ngầm các mục trong thùng rác đã quá hạn lưu trữ, không cần báo người dùng.
         if (isRoot) viewModelScope.launch { repo.purgeExpiredTrash() }
+        // Bổ sung hồ sơ users/{uid} cho tài khoản đăng nhập từ trước khi có tính năng chia sẻ.
+        if (isRoot) viewModelScope.launch { repo.ensureUserProfile() }
         viewModelScope.launch { reportFinishedUploads() }
     }
 
@@ -255,6 +261,32 @@ class FolderBrowserViewModel @Inject constructor(
                 runAction(UiText.Plain("Đã chuyển thư mục"), "Lỗi di chuyển") { repo.moveFolder(item.folder.id, targetFolderId) }
         }
     }
+
+    // ============ Chia sẻ ============
+
+    fun share(item: FileFolderItem, email: String) {
+        runAction(UiText.Plain("Đã chia sẻ cho ${email.trim()}"), "Lỗi chia sẻ") {
+            when (item) {
+                is FileFolderItem.FolderItem -> shareRepo.shareFolder(item.folder, email)
+                is FileFolderItem.FileItem -> shareRepo.shareFile(item.file, email)
+            }
+        }
+    }
+
+    fun showShares(item: FileFolderItem) {
+        val resourceId = when (item) {
+            is FileFolderItem.FolderItem -> item.folder.id
+            is FileFolderItem.FileItem -> item.file.id
+        }
+        viewModelScope.launch {
+            shareRepo.getSharesOf(resourceId)
+                .onSuccess { _events.send(FolderBrowserEvent.ShowShares(item, it)) }
+                .onFailure { message(UiText.error(it, "Không tải được danh sách chia sẻ")) }
+        }
+    }
+
+    fun unshare(share: Share) =
+        runAction(UiText.Plain("Đã gỡ chia sẻ với ${share.sharedWithEmail}"), "Lỗi gỡ chia sẻ") { shareRepo.unshare(share) }
 
     // ============ Tóm tắt AI ============
 

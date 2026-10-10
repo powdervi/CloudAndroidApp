@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
 import com.google.firebase.storage.FirebaseStorage
 import com.google.firebase.storage.StorageMetadata
 import com.google.mlkit.vision.common.InputImage
@@ -71,13 +72,35 @@ class FirebaseRepository @Inject constructor(
     //Xác thực
     suspend fun register(email: String, password: String): Result<Unit> = result {
         auth.createUserWithEmailAndPassword(email, password).await()
+        ensureUserProfile()
         Unit
     }
 
     suspend fun login(email: String, password: String): Result<Unit> = result {
         auth.signInWithEmailAndPassword(email, password).await()
+        ensureUserProfile()
         Unit
     }
+
+    // Ghi hồ sơ users/{uid} (email viết thường) để người khác tìm được uid này khi chia sẻ.
+    // Best-effort: lỗi ở đây không được làm hỏng việc đăng nhập.
+    suspend fun ensureUserProfile() {
+        val user = auth.currentUser ?: return
+        val email = user.email?.lowercase() ?: return
+        try {
+            firestore.collection("users").document(user.uid)
+                .set(mapOf("uid" to user.uid, "email" to email), SetOptions.merge())
+                .await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
+    }
+
+    // sharedWith của thư mục cha, để folder/file mới tạo bên trong được chia sẻ theo.
+    // Đọc từ Room (thư mục của chính mình luôn có trong cache) nên không cần mạng.
+    private suspend fun inheritedSharedWith(folderId: String): List<String> =
+        if (folderId.isEmpty()) emptyList() else dao.getFolder(folderId)?.sharedWith.orEmpty()
 
     fun logout() {
         auth.signOut()
@@ -105,7 +128,8 @@ class FirebaseRepository @Inject constructor(
             name = name,
             createdAt = System.currentTimeMillis(),
             ownerId = uid,
-            parentFolderId = parentFolderId
+            parentFolderId = parentFolderId,
+            sharedWith = inheritedSharedWith(parentFolderId)
         )
 
         docRef.set(folder).await()
@@ -175,7 +199,8 @@ class FirebaseRepository @Inject constructor(
             createdAt = System.currentTimeMillis(),
             folderId = folderId, // File dùng folderId
             ownerId = uid,
-            extractedText = extractedText
+            extractedText = extractedText,
+            sharedWith = inheritedSharedWith(folderId)
         )
         docRef.set(newFile).await()
         Unit
@@ -426,7 +451,7 @@ class FirebaseRepository @Inject constructor(
     // Duyệt đệ quy toàn bộ cây con của một folder (không bao gồm chính nó), các nhánh chạy song song.
     // Khác bản cũ: lỗi mạng giữa chừng giờ làm thao tác thất bại hẳn, thay vì âm thầm
     // chỉ xóa/khôi phục được một phần cây thư mục.
-    private suspend fun collectDescendantFolders(uid: String, rootFolderId: String): List<Folder> =
+    internal suspend fun collectDescendantFolders(uid: String, rootFolderId: String): List<Folder> =
         coroutineScope {
             val children = firestore.collection("folders")
                 .whereEqualTo("ownerId", uid)
@@ -440,7 +465,7 @@ class FirebaseRepository @Inject constructor(
         }
 
     // Lấy toàn bộ file có folderId nằm trong danh sách đã cho (chia nhỏ vì whereIn giới hạn 30 phần tử).
-    private suspend fun getFilesInFolders(uid: String, folderIds: List<String>): List<CloudFile> =
+    internal suspend fun getFilesInFolders(uid: String, folderIds: List<String>): List<CloudFile> =
         coroutineScope {
             folderIds.chunked(30)
                 .map { chunk ->
