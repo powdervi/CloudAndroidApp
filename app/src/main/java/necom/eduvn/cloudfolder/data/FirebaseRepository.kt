@@ -311,6 +311,11 @@ class FirebaseRepository @Inject constructor(
         files.size
     }
 
+    // Một file của mình, đọc từ Room (dùng cho màn hình hỏi đáp tài liệu).
+    suspend fun getFile(fileId: String): Result<CloudFile> = result {
+        dao.getFile(fileId)?.toModel() ?: throw RepositoryException("Không tìm thấy file")
+    }
+
     suspend fun getAllFolders(): Result<List<Folder>> = result {
         dao.getAllFolders(requireUid()).map { it.toModel() }
     }

@@ -4,6 +4,11 @@
     android:id="@+id/nav_graph"
     app:startDestination="@id/launcherFragment">
 
+    <!-- Hỏi đáp AI về một file: mở được từ cả thư mục gốc lẫn thư mục con -->
+    <action
+        android:id="@+id/action_global_documentChat"
+        app:destination="@id/documentChatFragment" />
+
     <fragment
         android:id="@+id/launcherFragment"
         android:name="necom.eduvn.cloudfolder.ui.launcher.LauncherFragment"
@@ -74,6 +79,18 @@
         <action
             android:id="@+id/action_aiSearch_to_folderDetail"
             app:destination="@id/folderDetailFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/documentChatFragment"
+        android:name="necom.eduvn.cloudfolder.ui.chat.DocumentChatFragment"
+        android:label="Hỏi AI">
+        <argument
+            android:name="fileId"
+            app:argType="string" />
+        <argument
+            android:name="fileName"
+            app:argType="string" />
     </fragment>
 
     <!-- "Được chia sẻ với tôi": folderId rỗng = danh sách gốc; khác rỗng = nội dung thư mục được chia sẻ -->

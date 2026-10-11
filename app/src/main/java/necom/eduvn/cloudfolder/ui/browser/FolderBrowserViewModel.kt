@@ -7,7 +7,6 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,10 +23,10 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import necom.eduvn.cloudfolder.R
 import necom.eduvn.cloudfolder.data.FirebaseRepository
 import necom.eduvn.cloudfolder.data.ShareRepository
+import necom.eduvn.cloudfolder.data.ai.DocumentContentLoader
 import necom.eduvn.cloudfolder.data.ai.GeminiService
 import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Folder
@@ -37,7 +36,6 @@ import necom.eduvn.cloudfolder.data.upload.UploadInfo
 import necom.eduvn.cloudfolder.data.upload.UploadScheduler
 import necom.eduvn.cloudfolder.data.upload.UploadState
 import necom.eduvn.cloudfolder.ui.common.UiText
-import necom.eduvn.cloudfolder.util.DocumentTextExtractor
 import javax.inject.Inject
 
 enum class SortType { NAME_ASC, NAME_DESC, DATE_NEWEST, DATE_OLDEST, SIZE_LARGEST, SIZE_SMALLEST }
@@ -74,6 +72,7 @@ class FolderBrowserViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val repo: FirebaseRepository,
     private val gemini: GeminiService,
+    private val contentLoader: DocumentContentLoader,
     private val uploadScheduler: UploadScheduler,
     private val shareRepo: ShareRepository
 ) : ViewModel() {
@@ -368,35 +367,21 @@ class FolderBrowserViewModel @Inject constructor(
 
     // ============ Tóm tắt AI ============
 
-    // Tóm tắt bằng Gemini. Ưu tiên chữ OCR đã đọc sẵn từ ảnh; nếu file là PDF/text
-    // thì tải nội dung nhị phân về và gửi thẳng cho Gemini đọc + tóm tắt luôn; file Word thì
-    // tự trích chữ trước. Có cached (lưu ở Firestore) thì hiện ngay, không gọi lại API.
+    // Tóm tắt bằng Gemini (cách đọc nội dung file: xem DocumentContentLoader).
+    // Có cached (lưu ở Firestore) thì hiện ngay, không gọi lại API.
     fun summarize(file: CloudFile) {
         if (file.summary.isNotBlank()) {
             _events.trySend(FolderBrowserEvent.ShowSummary(file.summary))
             return
         }
-        val summarizeStep: suspend () -> Result<String> = when {
-            file.extractedText.isNotBlank() -> {
-                { gemini.summarizeText(file.extractedText) }
-            }
-            file.mimeType == "application/pdf" || file.mimeType.startsWith("text/") -> {
-                {
-                    repo.downloadBytes(file).fold(
-                        onSuccess = { gemini.summarizeDocument(file.mimeType, it) },
-                        onFailure = { Result.failure(Exception("Không tải được nội dung file")) }
-                    )
-                }
-            }
-            DocumentTextExtractor.isWordDocument(file.mimeType) -> {
-                { summarizeWordDocument(file) }
-            }
-            else -> return message(UiText.Resource(R.string.ai_no_text_to_summarize))
-        }
+        if (!contentLoader.isSupported(file)) return message(UiText.Resource(R.string.ai_no_text_to_summarize))
 
         viewModelScope.launch {
             overlay.update { it.copy(isSummarizing = true) }
-            val result = summarizeStep()
+            val result = contentLoader.load(file).fold(
+                onSuccess = { gemini.summarize(it) },
+                onFailure = { Result.failure(it) }
+            )
             overlay.update { it.copy(isSummarizing = false) }
             result
                 .onSuccess { summary ->
@@ -405,24 +390,6 @@ class FolderBrowserViewModel @Inject constructor(
                     _events.send(FolderBrowserEvent.ShowSummary(summary))
                 }
                 .onFailure { message(UiText.error(it, "Lỗi tóm tắt")) }
-        }
-    }
-
-    private suspend fun summarizeWordDocument(file: CloudFile): Result<String> {
-        val bytes = repo.downloadBytes(file).getOrNull()
-        val text = bytes?.let {
-            withContext(Dispatchers.IO) {
-                try {
-                    DocumentTextExtractor.extractText(file.mimeType, it)
-                } catch (e: Exception) {
-                    null
-                }
-            }
-        }
-        return if (text.isNullOrBlank()) {
-            Result.failure(Exception("Không đọc được nội dung file Word"))
-        } else {
-            gemini.summarizeText(text)
         }
     }
 

@@ -69,6 +69,7 @@ class FolderBrowserFragment : Fragment() {
         onFolderEdit = { folder -> showRenameDialog(R.string.edit_folder, R.layout.dialog_create_folder, R.id.edtFolderName, folder.name) { viewModel.renameFolder(folder, it) } },
         onFolderDelete = { folder -> confirm(R.string.delete_folder, R.string.delete_folder_confirm) { viewModel.trashFolder(folder) } },
         onFileSummarize = { file -> viewModel.summarize(file) },
+        onFileAskAi = { file -> openDocumentChat(file) },
         onItemMove = { item -> viewModel.requestMove(item) },
         onItemShare = { item -> showShareDialog(item) },
         subtitleFor = { item -> sharedSubtitle(item) },
@@ -568,6 +569,14 @@ class FolderBrowserFragment : Fragment() {
         }
         val action = if (viewModel.isRoot) R.id.action_dashboard_to_folderDetail else R.id.action_folderDetail_to_folderDetail
         findNavController().navigate(action, bundle)
+    }
+
+    private fun openDocumentChat(file: CloudFile) {
+        val bundle = Bundle().apply {
+            putString("fileId", file.id)
+            putString("fileName", file.name)
+        }
+        findNavController().navigate(R.id.action_global_documentChat, bundle)
     }
 
     private fun openFile(file: CloudFile) {

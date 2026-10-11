@@ -1,5 +1,6 @@
 package necom.eduvn.cloudfolder.data.ai
 
+import com.google.ai.client.generativeai.Chat
 import com.google.ai.client.generativeai.GenerativeModel
 import com.google.ai.client.generativeai.type.content
 import kotlinx.coroutines.CancellationException
@@ -25,6 +26,22 @@ class GeminiService @Inject constructor() {
         GenerativeModel(
             modelName = "gemini-2.5-flash",
             apiKey = BuildConfig.GEMINI_API_KEY
+        )
+    }
+
+    // Model riêng cho hỏi đáp tài liệu: system instruction buộc trả lời dựa trên tài liệu, không bịa.
+    private val documentChatModel by lazy {
+        GenerativeModel(
+            modelName = "gemini-2.5-flash",
+            apiKey = BuildConfig.GEMINI_API_KEY,
+            systemInstruction = content {
+                text(
+                    "Bạn là trợ lý đọc tài liệu trong ứng dụng quản lý file. Chỉ trả lời dựa trên nội dung " +
+                        "tài liệu người dùng đã cung cấp ở đầu cuộc trò chuyện. Nếu tài liệu không có thông tin " +
+                        "để trả lời thì nói rõ là không tìm thấy trong tài liệu, không tự suy đoán. " +
+                        "Trả lời bằng tiếng Việt, ngắn gọn, đi thẳng vào câu hỏi."
+                )
+            }
         )
     }
 
@@ -100,6 +117,35 @@ class GeminiService @Inject constructor() {
                 )
             }
             model.generateContent(prompt).text?.trim().orEmpty()
+        }
+    }
+
+    suspend fun summarize(source: DocumentSource): Result<String> = when (source) {
+        is DocumentSource.Text -> summarizeText(source.text)
+        is DocumentSource.Binary -> summarizeDocument(source.mimeType, source.bytes)
+    }
+
+    // Mở phiên hỏi đáp về một tài liệu. Lượt đầu tiên của cuộc trò chuyện là nội dung tài liệu,
+    // SDK tự giữ lịch sử nên câu hỏi sau hiểu được ngữ cảnh câu trước.
+    fun startDocumentChat(fileName: String, source: DocumentSource): DocumentChat {
+        val documentTurn = content(role = "user") {
+            when (source) {
+                is DocumentSource.Text -> text("Nội dung tài liệu \"$fileName\":\n\n${source.text}")
+                is DocumentSource.Binary -> {
+                    blob(source.mimeType, source.bytes)
+                    text("Đây là tài liệu \"$fileName\".")
+                }
+            }
+        }
+        val acknowledgement = content(role = "model") { text("Tôi đã đọc tài liệu. Bạn muốn hỏi gì?") }
+        return DocumentChat(documentChatModel.startChat(listOf(documentTurn, acknowledgement)))
+    }
+
+    // Một cuộc hỏi đáp đang mở. Không gửi câu hỏi mới khi câu trước chưa trả lời xong (Chat của SDK
+    // không cho gửi đồng thời).
+    inner class DocumentChat(private val chat: Chat) {
+        suspend fun ask(question: String): Result<String> = callGemini {
+            chat.sendMessage(question).text?.trim().orEmpty()
         }
     }
 

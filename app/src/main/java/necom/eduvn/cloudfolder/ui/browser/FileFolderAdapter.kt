@@ -23,6 +23,7 @@ class FileFolderAdapter(
     private val onFolderEdit: (Folder) -> Unit = {},
     private val onFolderDelete: (Folder) -> Unit = {},
     private val onFileSummarize: (CloudFile) -> Unit = {},
+    private val onFileAskAi: (CloudFile) -> Unit = {},
     private val onItemMove: (FileFolderItem) -> Unit,
     private val onItemShare: (FileFolderItem) -> Unit = {},
     // Chế độ chỉ xem (mục được người khác chia sẻ): ẩn nút menu thao tác.
@@ -212,6 +213,7 @@ class FileFolderAdapter(
 
                 // --- THÊM DÒNG NÀY: Chèn nút Di chuyển vào menu ---
                 popup.menu.add(0, 999, 4, "Di chuyển")
+                popup.menu.add(0, MENU_ASK_AI, 4, "Hỏi AI về tài liệu")
                 popup.menu.add(0, MENU_SHARE, 5, "Chia sẻ")
                 // ------------------------------------------------
 
@@ -242,6 +244,10 @@ class FileFolderAdapter(
                             onItemShare(FileFolderItem.FileItem(file))
                             true
                         }
+                        MENU_ASK_AI -> {
+                            onFileAskAi(file)
+                            true
+                        }
                         // ----------------------------------------------
                         else -> false
                     }
@@ -255,6 +261,7 @@ class FileFolderAdapter(
         private const val VIEW_TYPE_FOLDER = 0
         private const val VIEW_TYPE_FILE = 1
         private const val MENU_SHARE = 998
+        private const val MENU_ASK_AI = 997
         private const val PAYLOAD_SELECTION = "selection"
     }
 }

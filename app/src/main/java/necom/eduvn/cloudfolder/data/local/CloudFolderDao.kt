@@ -51,6 +51,9 @@ interface CloudFolderDao {
     )
     fun observeFiles(ownerId: String, folderId: String): Flow<List<FileEntity>>
 
+    @Query("SELECT * FROM files WHERE id = :id")
+    suspend fun getFile(id: String): FileEntity?
+
     @Query("SELECT * FROM files WHERE ownerId = :ownerId AND isDeleted = 0")
     suspend fun getAllFiles(ownerId: String): List<FileEntity>
 
