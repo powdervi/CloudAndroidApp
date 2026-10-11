@@ -2,6 +2,7 @@ package necom.eduvn.cloudfolder.data.upload
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
@@ -79,13 +80,18 @@ class UploadWorker @AssistedInject constructor(
             try {
                 ImageCompressor.toJpeg(applicationContext, uri)
             } catch (e: Exception) {
+                Log.w(TAG, "Không đọc được ảnh để mô tả: $uri", e)
                 null
             }
-        } ?: return
+        } ?: return Unit.also { Log.w(TAG, "Bỏ qua mô tả ảnh: không giải mã được $uri") }
         gemini.describeImage("image/jpeg", jpeg)
             .onSuccess { description ->
-                if (description.isNotBlank()) repo.updateImageDescription(file.id, description)
+                if (description.isNotBlank()) {
+                    repo.updateImageDescription(file.id, description)
+                        .onFailure { Log.w(TAG, "Không lưu được mô tả ảnh ${file.id}", it) }
+                }
             }
+            .onFailure { Log.w(TAG, "Gemini không mô tả được ảnh ${file.id}", it) }
     }
 
     private fun isTransient(error: Throwable): Boolean = when (error) {
@@ -101,5 +107,6 @@ class UploadWorker @AssistedInject constructor(
         const val KEY_PROGRESS = "progress"
         const val KEY_ERROR = "error"
         private const val MAX_ATTEMPTS = 5
+        private const val TAG = "UploadWorker"
     }
 }

@@ -124,9 +124,16 @@ class FolderBrowserFragment : Fragment() {
             upload(photoUri)
         }
 
-    @Suppress("DEPRECATION")
+    // Truyền đúng mimeType của file cho hộp thoại lưu: nếu để "*/*", khi trùng tên hệ thống
+    // sẽ đặt "ten.txt (1)" làm mất phần mở rộng.
+    private val saveFileContract = object : ActivityResultContracts.CreateDocument("*/*") {
+        override fun createIntent(context: android.content.Context, input: String) =
+            super.createIntent(context, input)
+                .setType(viewModel.pendingDownload?.mimeType?.takeIf { it.isNotBlank() } ?: "*/*")
+    }
+
     private val saveFileLauncher =
-        registerForActivityResult(ActivityResultContracts.CreateDocument()) { uri: Uri? ->
+        registerForActivityResult(saveFileContract) { uri: Uri? ->
             val file = viewModel.pendingDownload ?: return@registerForActivityResult
             viewModel.pendingDownload = null
             uri?.let { viewModel.download(file, it) }
