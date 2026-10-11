@@ -1,7 +1,9 @@
 package necom.eduvn.cloudfolder
 
+import necom.eduvn.cloudfolder.data.ai.GeminiService
 import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Folder
+import necom.eduvn.cloudfolder.ui.ai.applySearchFilter
 import necom.eduvn.cloudfolder.ui.browser.FileFolderItem
 import necom.eduvn.cloudfolder.ui.browser.SortType
 import necom.eduvn.cloudfolder.ui.browser.buildItems
@@ -36,6 +38,30 @@ class SearchAndTreeTest {
         assertEquals(listOf("2"), search("mat troi"))
         assertEquals(listOf("3"), search("tong tien"))
         assertEquals(listOf("2"), search("Mặt Trời"))
+    }
+
+    @Test
+    fun keywordTerms_dropsVietnameseClassifierWords() {
+        assertEquals(listOf("meo"), SearchText.keywordTerms("con mèo"))
+        assertEquals(listOf("hoa", "don", "dien"), SearchText.keywordTerms("Hóa đơn điện"))
+        assertEquals(listOf("con"), SearchText.keywordTerms("con"))
+    }
+
+    @Test
+    fun applySearchFilter_matchesKeywordWordByWordAcrossFields() {
+        val files = listOf(
+            CloudFile(id = "1", name = "IMG_1.jpg", mimeType = "image/jpeg", imageDescription = "Một chú mèo cam trên bãi biển"),
+            CloudFile(id = "2", name = "IMG_2.jpg", mimeType = "image/jpeg", imageDescription = "Ngôi nhà đỏ"),
+            CloudFile(id = "3", name = "meo.txt", mimeType = "text/plain")
+        )
+        fun search(vararg keywords: String, category: String = "any") =
+            applySearchFilter(files, emptyList(), GeminiService.SearchFilter(keywords.toList(), category, null))
+                .map { (it as FileFolderItem.FileItem).file.id }
+
+        assertEquals(listOf("1", "3"), search("con mèo").sorted())
+        assertEquals(listOf("1"), search("con mèo", category = "image"))
+        assertEquals(listOf("1"), search("mèo biển", category = "image"))
+        assertEquals(emptyList<String>(), search("mèo đen"))
     }
 
     @Test

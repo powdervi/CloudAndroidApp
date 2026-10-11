@@ -2,6 +2,11 @@ package necom.eduvn.cloudfolder.data.ai
 
 import com.google.ai.client.generativeai.Chat
 import com.google.ai.client.generativeai.GenerativeModel
+import com.google.ai.client.generativeai.type.InvalidAPIKeyException
+import com.google.ai.client.generativeai.type.PromptBlockedException
+import com.google.ai.client.generativeai.type.QuotaExceededException
+import com.google.ai.client.generativeai.type.RequestTimeoutException
+import com.google.ai.client.generativeai.type.ServerException
 import com.google.ai.client.generativeai.type.content
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -54,8 +59,21 @@ class GeminiService @Inject constructor() {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(friendlyError(e))
         }
+    }
+
+    // Lỗi của SDK là câu tiếng Anh dài (kèm link, thời gian chờ...): đổi các lỗi hay gặp sang tiếng Việt.
+    private fun friendlyError(e: Exception): Exception = when (e) {
+        is QuotaExceededException -> IllegalStateException(
+            "AI đã hết lượt dùng (giới hạn của gói Gemini miễn phí). Vui lòng thử lại sau."
+        )
+        is InvalidAPIKeyException -> IllegalStateException("GEMINI_API_KEY không hợp lệ.")
+        is ServerException, is RequestTimeoutException -> IllegalStateException(
+            "Máy chủ AI đang bận hoặc phản hồi quá lâu. Vui lòng thử lại."
+        )
+        is PromptBlockedException -> IllegalStateException("AI từ chối xử lý nội dung này.")
+        else -> e
     }
 
     // Nhờ Gemini đọc câu hỏi tiếng Việt tự nhiên của người dùng và chuyển thành

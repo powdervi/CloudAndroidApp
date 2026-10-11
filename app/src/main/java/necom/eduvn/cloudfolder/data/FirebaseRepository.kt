@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.documentfile.provider.DocumentFile
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.storage.FirebaseStorage
@@ -171,11 +172,11 @@ class FirebaseRepository @Inject constructor(
         // giúp file có thể được tìm kiếm theo nội dung, không chỉ theo tên.
         val extractedText = recognizeTextIfImage(fileUri, mimeType)
 
-        val storagePath = if (folderId.isEmpty()) {
-            "users/$uid/files/$fileName"
-        } else {
-            "users/$uid/folders/$folderId/$fileName"
-        }
+        // Mỗi file một object riêng theo id document: nếu đặt theo thư mục + tên, hai file trùng tên
+        // (upload lại, hoặc upload sau khi file cũ đã được di chuyển đi) sẽ ghi đè lên nhau, và xóa
+        // vĩnh viễn một file sẽ xóa luôn dữ liệu của file kia. Di chuyển file chỉ đổi folderId, không đổi path.
+        val docRef = firestore.collection("files").document()
+        val storagePath = "users/$uid/files/${docRef.id}/$fileName"
         val storageRef = storage.reference.child(storagePath)
         val metadata = StorageMetadata.Builder()
             .setContentType(mimeType)
@@ -189,7 +190,6 @@ class FirebaseRepository @Inject constructor(
             .await()
         val url = storageRef.downloadUrl.await()
 
-        val docRef = firestore.collection("files").document()
         // Chuyển sang dùng Object cho File luôn
         val newFile = CloudFile(
             id = docRef.id,
@@ -287,13 +287,48 @@ class FirebaseRepository @Inject constructor(
 
     // Di chuyển nhiều mục cùng lúc trong một WriteBatch: hoặc tất cả cùng chuyển, hoặc không mục nào.
     suspend fun moveItems(folderIds: List<String>, fileIds: List<String>, newParentId: String): Result<Unit> = result {
-        requireUid()
-        val refs = folderIds.map { firestore.collection("folders").document(it) to "parentFolderId" } +
-            fileIds.map { firestore.collection("files").document(it) to "folderId" }
+        val uid = requireUid()
+        // Quyền xem đi theo vị trí: sharedWith của mỗi mục = của thư mục cha ∪ những người được chia sẻ
+        // trực tiếp mục đó. Tính lại cho mục được chuyển và cả cây con, để chuyển vào thư mục đang chia sẻ
+        // thì người nhận thấy được, chuyển ra thì mất quyền (trừ khi được chia sẻ trực tiếp).
+        val targetShared = if (newParentId.isEmpty()) emptySet() else {
+            firestore.collection("folders").document(newParentId).get().await()
+                .toObject(Folder::class.java)?.sharedWith.orEmpty().toSet()
+        }
+        val directShares: Map<String, Set<String>> = firestore.collection("shares")
+            .whereEqualTo("ownerId", uid)
+            .get().await()
+            .documents
+            .groupBy({ it.getString("resourceId").orEmpty() }, { it.getString("sharedWithUid").orEmpty() })
+            .mapValues { (_, uids) -> uids.toSet() }
+        fun direct(id: String) = directShares[id].orEmpty()
+
+        val updates = mutableListOf<Pair<DocumentReference, Map<String, Any>>>()
+        fileIds.forEach { id ->
+            updates += firestore.collection("files").document(id) to
+                mapOf("folderId" to newParentId, "sharedWith" to (targetShared + direct(id)).toList())
+        }
+        folderIds.forEach { id ->
+            val descendants = collectDescendantFolders(uid, id).associateBy { it.id }
+            // Duyệt từ trên xuống: quyền của một thư mục con = quyền của cha nó ∪ chia sẻ trực tiếp.
+            val shared = mutableMapOf(id to targetShared + direct(id))
+            fun sharedOf(folderId: String): Set<String> = shared.getOrPut(folderId) {
+                sharedOf(descendants.getValue(folderId).parentFolderId) + direct(folderId)
+            }
+            updates += firestore.collection("folders").document(id) to
+                mapOf("parentFolderId" to newParentId, "sharedWith" to sharedOf(id).toList())
+            descendants.keys.forEach { childId ->
+                updates += firestore.collection("folders").document(childId) to mapOf("sharedWith" to sharedOf(childId).toList())
+            }
+            getFilesInFolders(uid, listOf(id) + descendants.keys).forEach { file ->
+                updates += firestore.collection("files").document(file.id) to
+                    mapOf("sharedWith" to (sharedOf(file.folderId) + direct(file.id)).toList())
+            }
+        }
         // Một WriteBatch tối đa 500 thao tác.
-        refs.chunked(450).forEach { chunk ->
+        updates.chunked(450).forEach { chunk ->
             val batch = firestore.batch()
-            chunk.forEach { (ref, field) -> batch.update(ref, field, newParentId) }
+            chunk.forEach { (ref, fields) -> batch.update(ref, fields) }
             batch.commit().await()
         }
     }

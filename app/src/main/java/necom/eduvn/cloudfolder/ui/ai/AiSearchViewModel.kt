@@ -80,8 +80,9 @@ internal fun applySearchFilter(
     now: Long = System.currentTimeMillis()
 ): List<FileFolderItem> {
     val cutoff = filter.daysAgo?.let { now - it * 24L * 60 * 60 * 1000 }
-    // Từ khóa Gemini trả về có thể có dấu hoặc không (theo cách người dùng gõ): so khớp không phân biệt dấu.
-    val keywords = filter.keywords.map(SearchText::normalize).filter { it.isNotBlank() }
+    // Từ khóa Gemini trả về có thể có dấu hoặc không (theo cách người dùng gõ): so khớp không phân biệt dấu,
+    // theo từng từ ("con mèo" vẫn khớp mô tả "một chú mèo cam").
+    val keywords = filter.keywords.map(SearchText::keywordTerms).filter { it.isNotEmpty() }
 
     val matchedFiles = files.filter { file ->
         val matchesCategory = when (filter.fileCategory) {
@@ -93,9 +94,7 @@ internal fun applySearchFilter(
             else -> true
         }
         val matchesKeyword = keywords.isEmpty() || keywords.any { kw ->
-            SearchText.containsNormalized(file.name, kw) ||
-                SearchText.containsNormalized(file.extractedText, kw) ||
-                SearchText.containsNormalized(file.imageDescription, kw)
+            SearchText.containsAllTerms("${file.name} ${file.extractedText} ${file.imageDescription}", kw)
         }
         val matchesDate = cutoff == null || file.createdAt >= cutoff
         matchesCategory && matchesKeyword && matchesDate
@@ -103,7 +102,7 @@ internal fun applySearchFilter(
 
     // Chỉ khớp folder theo tên khi người dùng không chỉ định rõ loại file cụ thể.
     val matchedFolders = if (filter.fileCategory == "any" && keywords.isNotEmpty()) {
-        folders.filter { folder -> keywords.any { kw -> SearchText.containsNormalized(folder.name, kw) } }
+        folders.filter { folder -> keywords.any { kw -> SearchText.containsAllTerms(folder.name, kw) } }
     } else {
         emptyList()
     }
