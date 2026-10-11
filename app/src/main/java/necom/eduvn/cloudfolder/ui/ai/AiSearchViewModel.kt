@@ -16,6 +16,7 @@ import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Folder
 import necom.eduvn.cloudfolder.ui.browser.FileFolderItem
 import necom.eduvn.cloudfolder.ui.common.UiText
+import necom.eduvn.cloudfolder.util.SearchText
 import javax.inject.Inject
 
 data class AiSearchUiState(
@@ -79,6 +80,8 @@ internal fun applySearchFilter(
     now: Long = System.currentTimeMillis()
 ): List<FileFolderItem> {
     val cutoff = filter.daysAgo?.let { now - it * 24L * 60 * 60 * 1000 }
+    // Từ khóa Gemini trả về có thể có dấu hoặc không (theo cách người dùng gõ): so khớp không phân biệt dấu.
+    val keywords = filter.keywords.map(SearchText::normalize).filter { it.isNotBlank() }
 
     val matchedFiles = files.filter { file ->
         val matchesCategory = when (filter.fileCategory) {
@@ -89,16 +92,18 @@ internal fun applySearchFilter(
                 file.mimeType.startsWith("text/")
             else -> true
         }
-        val matchesKeyword = filter.keywords.isEmpty() || filter.keywords.any { kw ->
-            file.name.contains(kw, ignoreCase = true) || file.extractedText.contains(kw, ignoreCase = true)
+        val matchesKeyword = keywords.isEmpty() || keywords.any { kw ->
+            SearchText.containsNormalized(file.name, kw) ||
+                SearchText.containsNormalized(file.extractedText, kw) ||
+                SearchText.containsNormalized(file.imageDescription, kw)
         }
         val matchesDate = cutoff == null || file.createdAt >= cutoff
         matchesCategory && matchesKeyword && matchesDate
     }
 
     // Chỉ khớp folder theo tên khi người dùng không chỉ định rõ loại file cụ thể.
-    val matchedFolders = if (filter.fileCategory == "any" && filter.keywords.isNotEmpty()) {
-        folders.filter { folder -> filter.keywords.any { kw -> folder.name.contains(kw, ignoreCase = true) } }
+    val matchedFolders = if (filter.fileCategory == "any" && keywords.isNotEmpty()) {
+        folders.filter { folder -> keywords.any { kw -> SearchText.containsNormalized(folder.name, kw) } }
     } else {
         emptyList()
     }

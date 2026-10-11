@@ -10,10 +10,15 @@ import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.storage.StorageException
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import necom.eduvn.cloudfolder.data.FirebaseRepository
+import necom.eduvn.cloudfolder.data.ai.GeminiService
+import necom.eduvn.cloudfolder.data.model.CloudFile
+import necom.eduvn.cloudfolder.util.ImageCompressor
 import java.io.IOException
 
 // Upload một file lên Storage + ghi metadata vào Firestore, do WorkManager chạy nền:
@@ -23,6 +28,7 @@ class UploadWorker @AssistedInject constructor(
     @Assisted appContext: Context,
     @Assisted params: WorkerParameters,
     private val repo: FirebaseRepository,
+    private val gemini: GeminiService,
     private val notifier: UploadNotifier
 ) : CoroutineWorker(appContext, params) {
 
@@ -42,6 +48,7 @@ class UploadWorker @AssistedInject constructor(
         }
 
         val error = outcome.exceptionOrNull() ?: run {
+            describeImageIfNeeded(outcome.getOrThrow(), uri)
             notifier.notifyFinished(id, fileName, error = null)
             return Result.success()
         }
@@ -61,6 +68,24 @@ class UploadWorker @AssistedInject constructor(
         error is StorageException && error.errorCode == StorageException.ERROR_NOT_AUTHORIZED -> "Không có quyền tải lên"
         error is StorageException && error.errorCode == StorageException.ERROR_QUOTA_EXCEEDED -> "Đã hết dung lượng lưu trữ"
         else -> error.localizedMessage ?: "Lỗi tải lên"
+    }
+
+    // Ảnh vừa upload: nhờ Gemini Vision mô tả nội dung để tìm kiếm được cả ảnh không có chữ.
+    // Best-effort: lỗi ở bước này không làm upload thất bại (file đã lên Storage + Firestore rồi).
+    // Dùng luôn ảnh gốc trên máy (đã thu nhỏ), không cần tải lại từ Storage.
+    private suspend fun describeImageIfNeeded(file: CloudFile, uri: Uri) {
+        if (!file.mimeType.startsWith("image/")) return
+        val jpeg = withContext(Dispatchers.IO) {
+            try {
+                ImageCompressor.toJpeg(applicationContext, uri)
+            } catch (e: Exception) {
+                null
+            }
+        } ?: return
+        gemini.describeImage("image/jpeg", jpeg)
+            .onSuccess { description ->
+                if (description.isNotBlank()) repo.updateImageDescription(file.id, description)
+            }
     }
 
     private fun isTransient(error: Throwable): Boolean = when (error) {

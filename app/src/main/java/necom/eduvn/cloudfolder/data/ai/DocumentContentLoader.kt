@@ -16,17 +16,20 @@ sealed interface DocumentSource {
 }
 
 // Chọn cách lấy nội dung một file để dùng cho AI (tóm tắt, hỏi đáp). Thứ tự ưu tiên:
-// chữ OCR đã đọc sẵn từ ảnh -> PDF/text gửi thẳng bytes -> Word thì trích chữ bằng Apache POI.
+// chữ OCR đã đọc sẵn từ ảnh -> mô tả ảnh do AI tạo -> PDF/text gửi thẳng bytes -> Word thì trích chữ bằng Apache POI.
 @Singleton
 class DocumentContentLoader @Inject constructor(
     private val repo: FirebaseRepository
 ) {
 
     fun isSupported(file: CloudFile): Boolean =
-        file.extractedText.isNotBlank() || isBinaryDocument(file) || DocumentTextExtractor.isWordDocument(file.mimeType)
+        file.extractedText.isNotBlank() || file.imageDescription.isNotBlank() ||
+            isBinaryDocument(file) || DocumentTextExtractor.isWordDocument(file.mimeType)
 
     suspend fun load(file: CloudFile): Result<DocumentSource> = when {
         file.extractedText.isNotBlank() -> Result.success(DocumentSource.Text(file.extractedText))
+        // Ảnh không có chữ nhưng đã được Gemini Vision mô tả: dùng mô tả làm nội dung.
+        file.imageDescription.isNotBlank() -> Result.success(DocumentSource.Text("Mô tả nội dung ảnh: ${file.imageDescription}"))
         isBinaryDocument(file) -> repo.downloadBytes(file).fold(
             onSuccess = { bytes ->
                 if (bytes.size > MAX_DOCUMENT_BYTES) {

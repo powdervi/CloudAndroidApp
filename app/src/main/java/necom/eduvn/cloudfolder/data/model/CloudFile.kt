@@ -23,6 +23,9 @@ data class CloudFile(
     val extractedText: String = "",
     // Bản tóm tắt do AI (Gemini) tạo từ extractedText, lưu cache để không phải gọi lại API.
     val summary: String = "",
+    // Mô tả nội dung ảnh do Gemini Vision tạo tự động sau khi upload (rỗng nếu không phải ảnh
+    // hoặc chưa mô tả được). Giúp tìm kiếm ảnh không có chữ, ví dụ "ảnh chụp bãi biển".
+    val imageDescription: String = "",
     // uid những người được xem file này (xem Folder.sharedWith).
     val sharedWith: List<String> = emptyList()
 )

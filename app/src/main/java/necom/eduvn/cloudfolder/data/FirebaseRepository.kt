@@ -151,11 +151,12 @@ class FirebaseRepository @Inject constructor(
         dao.observeFiles(uid, folderId).map { rows -> rows.map { it.toModel() } }
     }
 
+    // Trả về file vừa tạo (id, loại file...) để bên gọi xử lý tiếp, ví dụ mô tả ảnh bằng AI.
     suspend fun uploadFile(
         folderId: String,
         fileUri: Uri,
         onProgress: (Int) -> Unit
-    ): Result<Unit> = result {
+    ): Result<CloudFile> = result {
         val uid = requireUid()
         val resolver = context.contentResolver
         val (fileName, mimeType, size) = withContext(Dispatchers.IO) {
@@ -204,7 +205,7 @@ class FirebaseRepository @Inject constructor(
             sharedWith = inheritedSharedWith(folderId)
         )
         docRef.set(newFile).await()
-        Unit
+        newFile
     }
 
     // Best-effort: nếu file không phải ảnh, hoặc OCR lỗi/không đọc được chữ nào,
@@ -318,6 +319,11 @@ class FirebaseRepository @Inject constructor(
 
     suspend fun getAllFolders(): Result<List<Folder>> = result {
         dao.getAllFolders(requireUid()).map { it.toModel() }
+    }
+
+    suspend fun updateImageDescription(fileId: String, description: String): Result<Unit> = result {
+        firestore.collection("files").document(fileId).update("imageDescription", description).await()
+        Unit
     }
 
     suspend fun updateFileSummary(fileId: String, summary: String): Result<Unit> = result {

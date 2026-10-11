@@ -9,7 +9,7 @@ import androidx.room.TypeConverters
 // (fallbackToDestructiveMigration ở DatabaseModule).
 @Database(
     entities = [FolderEntity::class, FileEntity::class, SyncInfoEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 @TypeConverters(Converters::class)

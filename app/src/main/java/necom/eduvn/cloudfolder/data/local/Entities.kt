@@ -60,6 +60,7 @@ data class FileEntity(
     val deletedAt: Long,
     val extractedText: String,
     val summary: String,
+    val imageDescription: String,
     val sharedWith: List<String>
 ) {
     fun toModel() = CloudFile(
@@ -76,6 +77,7 @@ data class FileEntity(
         deletedAt = deletedAt,
         extractedText = extractedText,
         summary = summary,
+        imageDescription = imageDescription,
         sharedWith = sharedWith
     )
 
@@ -94,6 +96,7 @@ data class FileEntity(
             deletedAt = file.deletedAt,
             extractedText = file.extractedText,
             summary = file.summary,
+            imageDescription = file.imageDescription,
             sharedWith = file.sharedWith
         )
     }

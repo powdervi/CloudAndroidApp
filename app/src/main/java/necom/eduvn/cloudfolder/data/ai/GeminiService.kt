@@ -67,7 +67,7 @@ class GeminiService @Inject constructor() {
             chữ nào khác, không dùng markdown code block, đúng theo schema sau:
             {"keywords": string[], "fileCategory": "image"|"pdf"|"document"|"any", "daysAgo": number|null}
 
-            - keywords: các từ khóa quan trọng để tìm trong tên file hoặc nội dung chữ đọc được từ ảnh (OCR). Mảng rỗng nếu không có từ khóa cụ thể.
+            - keywords: các từ khóa quan trọng để tìm trong tên file, nội dung chữ đọc được từ ảnh (OCR) hoặc mô tả nội dung ảnh (ví dụ: "bãi biển", "con mèo"). Mảng rỗng nếu không có từ khóa cụ thể.
             - fileCategory: loại file người dùng muốn tìm, "any" nếu không nói rõ.
             - daysAgo: nếu câu hỏi có nhắc mốc thời gian (ví dụ "hôm qua" ~1, "tuần trước" ~7, "tháng trước" ~30), ước lượng số ngày; null nếu không đề cập.
 
@@ -118,6 +118,19 @@ class GeminiService @Inject constructor() {
             }
             model.generateContent(prompt).text?.trim().orEmpty()
         }
+    }
+
+    // Mô tả nội dung một ảnh (Gemini Vision) để tìm kiếm được cả ảnh không có chữ.
+    suspend fun describeImage(mimeType: String, bytes: ByteArray): Result<String> = callGemini {
+        val prompt = content {
+            blob(mimeType, bytes)
+            text(
+                "Mô tả ngắn gọn nội dung bức ảnh trên bằng tiếng Việt trong 1-2 câu: chủ thể chính, " +
+                    "bối cảnh/địa điểm, màu sắc hoặc chi tiết nổi bật giúp tìm lại ảnh sau này. " +
+                    "Chỉ trả về câu mô tả, không thêm lời dẫn."
+            )
+        }
+        model.generateContent(prompt).text?.trim().orEmpty()
     }
 
     suspend fun summarize(source: DocumentSource): Result<String> = when (source) {

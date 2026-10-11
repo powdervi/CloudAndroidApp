@@ -36,6 +36,7 @@ import necom.eduvn.cloudfolder.data.upload.UploadInfo
 import necom.eduvn.cloudfolder.data.upload.UploadScheduler
 import necom.eduvn.cloudfolder.data.upload.UploadState
 import necom.eduvn.cloudfolder.ui.common.UiText
+import necom.eduvn.cloudfolder.util.SearchText
 import javax.inject.Inject
 
 enum class SortType { NAME_ASC, NAME_DESC, DATE_NEWEST, DATE_OLDEST, SIZE_LARGEST, SIZE_SMALLEST }
@@ -436,12 +437,14 @@ internal fun buildItems(
     query: String,
     sortType: SortType
 ): List<FileFolderItem> {
-    val q = query.lowercase()
-    val filteredFolders = if (q.isEmpty()) folders else folders.filter { it.name.lowercase().contains(q) }
+    // So khớp không phân biệt dấu: gõ "hoa don" vẫn tìm ra "Hóa đơn".
+    val q = SearchText.normalize(query.trim())
+    val filteredFolders = if (q.isEmpty()) folders else folders.filter { SearchText.containsNormalized(it.name, q) }
     val filteredFiles = if (q.isEmpty()) files else files.filter {
-        it.name.lowercase().contains(q) ||
-            it.mimeType.lowercase().contains(q) ||
-            it.extractedText.lowercase().contains(q)
+        SearchText.containsNormalized(it.name, q) ||
+            SearchText.containsNormalized(it.mimeType, q) ||
+            SearchText.containsNormalized(it.extractedText, q) ||
+            SearchText.containsNormalized(it.imageDescription, q)
     }
 
     val sortedFolders = when (sortType) {
