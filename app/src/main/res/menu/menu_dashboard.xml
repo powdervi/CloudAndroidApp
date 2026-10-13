@@ -4,14 +4,15 @@
     <item
         android:id="@+id/action_statistics"
         android:title="Thống kê"
-        android:icon="@drawable/ic_document" />
+        android:icon="@drawable/ic_stats" />
     <item
         android:id="@+id/action_ai_assistant"
         android:title="@string/ai_assistant"
         android:icon="@drawable/ic_ai" />
     <item
         android:id="@+id/action_shared_with_me"
-        android:title="Được chia sẻ với tôi" />
+        android:title="Được chia sẻ với tôi"
+        android:icon="@drawable/ic_shared" />
 
     <item
         android:id="@+id/action_trash"

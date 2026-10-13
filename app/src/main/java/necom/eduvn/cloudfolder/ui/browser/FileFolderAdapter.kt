@@ -7,6 +7,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import necom.eduvn.cloudfolder.R
+import necom.eduvn.cloudfolder.ui.common.showWithIcons
 import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Folder
 import necom.eduvn.cloudfolder.databinding.ItemFileBinding
@@ -137,8 +138,8 @@ class FileFolderAdapter(
 
                 // --- THÊM DÒNG NÀY: Chèn nút Di chuyển vào menu ---
                 // ID 999, Order 3 (hiện sau nút Xóa)
-                popup.menu.add(0, 999, 3, "Di chuyển")
-                popup.menu.add(0, MENU_SHARE, 4, "Chia sẻ")
+                popup.menu.add(0, 999, 3, "Di chuyển").setIcon(R.drawable.ic_move)
+                popup.menu.add(0, MENU_SHARE, 4, "Chia sẻ").setIcon(R.drawable.ic_share)
                 // ------------------------------------------------
 
                 popup.setOnMenuItemClickListener { menuItem ->
@@ -164,7 +165,7 @@ class FileFolderAdapter(
                         else -> false
                     }
                 }
-                popup.show()
+                popup.showWithIcons()
             }
         }
     }
@@ -177,7 +178,7 @@ class FileFolderAdapter(
             binding.tvName.text = file.name
             val date = FormatUtils.formatDate(file.createdAt)
             val size = FormatUtils.readableSize(file.sizeBytes)
-            binding.tvMeta.text = subtitleFor?.invoke(FileFolderItem.FileItem(file)) ?: "$date | $size"
+            binding.tvMeta.text = subtitleFor?.invoke(FileFolderItem.FileItem(file)) ?: "$date · $size"
             bindSelection(FileFolderItem.FileItem(file))
 
             FileVisuals.bindFileIcon(binding, file)
@@ -189,9 +190,9 @@ class FileFolderAdapter(
                 popup.menuInflater.inflate(R.menu.menu_file, popup.menu)
 
                 // --- THÊM DÒNG NÀY: Chèn nút Di chuyển vào menu ---
-                popup.menu.add(0, 999, 4, "Di chuyển")
-                popup.menu.add(0, MENU_ASK_AI, 4, "Hỏi AI về tài liệu")
-                popup.menu.add(0, MENU_SHARE, 5, "Chia sẻ")
+                popup.menu.add(0, 999, 4, "Di chuyển").setIcon(R.drawable.ic_move)
+                popup.menu.add(0, MENU_ASK_AI, 4, "Hỏi AI về tài liệu").setIcon(R.drawable.ic_chat)
+                popup.menu.add(0, MENU_SHARE, 5, "Chia sẻ").setIcon(R.drawable.ic_share)
                 // ------------------------------------------------
 
                 popup.setOnMenuItemClickListener { menuItem ->
@@ -229,7 +230,7 @@ class FileFolderAdapter(
                         else -> false
                     }
                 }
-                popup.show()
+                popup.showWithIcons()
             }
         }
     }

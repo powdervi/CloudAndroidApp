@@ -1,93 +1,77 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Bottom sheet "Thêm mới": ba lựa chọn dạng ô lớn (tải tệp, chụp ảnh, tạo thư mục). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:paddingHorizontal="16dp"
+    android:paddingBottom="24dp">
+
+    <com.google.android.material.bottomsheet.BottomSheetDragHandleView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_marginBottom="16dp"
+        android:text="Thêm mới"
+        android:textAppearance="?attr/textAppearanceTitleLarge"
+        android:textColor="?attr/colorOnSurface" />
 
     <LinearLayout
-        android:id="@+id/optionUploadFile"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:padding="16dp"
-        android:background="?attr/selectableItemBackground"
-        android:clickable="true"
-        android:focusable="true">
+        android:orientation="horizontal">
 
-        <ImageView
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:src="@drawable/ic_upload"
-            android:tint="@color/primary" />
+        <LinearLayout
+            android:id="@+id/optionUploadFile"
+            style="@style/Widget.CloudFolder.CreateOption"
+            android:layout_marginEnd="6dp">
 
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="16dp"
-            android:text="Tải tệp lên"
-            android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
-            android:textColor="@color/on_surface" />
+            <ImageView
+                style="@style/Widget.CloudFolder.CreateOptionIcon"
+                android:backgroundTint="?attr/colorPrimaryContainer"
+                android:src="@drawable/ic_upload"
+                app:tint="?attr/colorOnPrimaryContainer" />
 
+            <TextView
+                style="@style/Widget.CloudFolder.CreateOptionLabel"
+                android:text="Tải tệp lên" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/optionTakePhoto"
+            style="@style/Widget.CloudFolder.CreateOption"
+            android:layout_marginHorizontal="6dp">
+
+            <ImageView
+                style="@style/Widget.CloudFolder.CreateOptionIcon"
+                android:backgroundTint="?attr/colorTertiaryContainer"
+                android:src="@drawable/ic_camera"
+                app:tint="?attr/colorOnTertiaryContainer" />
+
+            <TextView
+                style="@style/Widget.CloudFolder.CreateOptionLabel"
+                android:text="Chụp ảnh" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/optionCreateFolder"
+            style="@style/Widget.CloudFolder.CreateOption"
+            android:layout_marginStart="6dp">
+
+            <ImageView
+                style="@style/Widget.CloudFolder.CreateOptionIcon"
+                android:backgroundTint="@color/folder_container"
+                android:src="@drawable/ic_folder_add"
+                app:tint="@color/folder_on" />
+
+            <TextView
+                style="@style/Widget.CloudFolder.CreateOptionLabel"
+                android:text="Tạo thư mục" />
+        </LinearLayout>
     </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/optionCreateFolder"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:padding="16dp"
-        android:background="?attr/selectableItemBackground"
-        android:clickable="true"
-        android:focusable="true">
-
-        <ImageView
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:src="@drawable/ic_folder_yellow"
-            android:tint="@color/primary" />
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="16dp"
-            android:text="Tạo thư mục"
-            android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
-            android:textColor="@color/on_surface" />
-
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/optionTakePhoto"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:padding="16dp"
-        android:background="?attr/selectableItemBackground"
-        android:clickable="true"
-        android:focusable="true">
-
-        <ImageView
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:src="@drawable/ic_document"
-            android:tint="@color/primary" />
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="16dp"
-            android:text="Chụp ảnh"
-            android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
-            android:textColor="@color/on_surface" />
-
-    </LinearLayout>
-
 </LinearLayout>
-

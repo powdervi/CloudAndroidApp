@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import necom.eduvn.cloudfolder.R
+import necom.eduvn.cloudfolder.ui.common.showWithIcons
 import necom.eduvn.cloudfolder.data.FirebaseRepository
 import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Folder
@@ -108,7 +109,7 @@ class TrashAdapter(
                 else -> false
             }
         }
-        popup.show()
+        popup.showWithIcons()
     }
 
     inner class FolderViewHolder(private val binding: ItemFolderBinding) :

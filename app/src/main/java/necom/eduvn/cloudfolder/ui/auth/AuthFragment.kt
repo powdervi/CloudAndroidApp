@@ -8,8 +8,14 @@ import androidx.fragment.app.Fragment
 import com.google.android.material.tabs.TabLayoutMediator
 import necom.eduvn.cloudfolder.R
 import necom.eduvn.cloudfolder.databinding.FragmentAuthBinding
+import necom.eduvn.cloudfolder.ui.common.Motion
 
 class AuthFragment : Fragment() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Motion.fadeThrough(this)
+    }
 
     private var _binding: FragmentAuthBinding? = null
     private val binding get() = _binding!!

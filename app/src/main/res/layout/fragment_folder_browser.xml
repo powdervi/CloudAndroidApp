@@ -1,81 +1,100 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Dùng chung cho thư mục gốc (My Folders) và mọi thư mục con: FolderBrowserFragment
-     tự ẩn/hiện btnBack / btnMore và đổi tiêu đề theo màn hình. -->
+<!-- Dùng chung cho thư mục gốc và mọi thư mục con: FolderBrowserFragment tự ẩn/hiện btnBack / btnMore,
+     đổi tiêu đề, và đổi hàng tiêu đề sang thanh chọn nhiều (selectionBar) khi đang chọn. -->
 <androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/background">
+    android:background="?attr/colorSurface">
 
-    <LinearLayout
+    <com.google.android.material.appbar.AppBarLayout
+        android:id="@+id/appBar"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical">
+        android:layout_height="wrap_content"
+        android:background="?attr/colorSurface"
+        app:liftOnScroll="true"
+        app:liftOnScrollTargetViewId="@id/recyclerItems">
 
         <LinearLayout
             android:id="@+id/headerLayout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:animateLayoutChanges="true"
             android:orientation="vertical"
-            android:background="@color/white"
-            android:elevation="2dp"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:paddingTop="12dp"
-            android:paddingBottom="12dp">
+            android:paddingHorizontal="8dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
 
             <LinearLayout
                 android:id="@+id/titleRow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
+                android:gravity="center_vertical"
+                android:minHeight="64dp"
+                android:orientation="horizontal">
 
                 <ImageButton
                     android:id="@+id/btnBack"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:layout_marginEnd="8dp"
-                    android:src="@drawable/ic_back"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Back" />
+                    android:contentDescription="Quay lại"
+                    android:src="@drawable/ic_back"
+                    app:tint="?attr/colorOnSurface" />
 
-                <TextView
-                    android:id="@+id/tvTitle"
+                <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
                     android:layout_weight="1"
-                    android:textColor="@color/on_surface"
-                    android:maxLines="1"
-                    android:ellipsize="end" />
+                    android:orientation="vertical">
+
+                    <!-- Chỉ hiện ở thư mục gốc: lời chào nhỏ phía trên tiêu đề -->
+                    <TextView
+                        android:id="@+id/tvGreeting"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="CloudFolder"
+                        android:textAppearance="?attr/textAppearanceLabelLarge"
+                        android:textColor="?attr/colorPrimary"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/tvTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textAppearance="?attr/textAppearanceTitleLarge"
+                        android:textColor="?attr/colorOnSurface" />
+                </LinearLayout>
 
                 <ImageButton
                     android:id="@+id/btnSearch"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:layout_marginStart="8dp"
-                    android:src="@drawable/ic_search"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Search" />
+                    android:contentDescription="Tìm kiếm"
+                    android:src="@drawable/ic_search"
+                    app:tint="?attr/colorOnSurfaceVariant" />
 
                 <ImageButton
                     android:id="@+id/btnSort"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:layout_marginStart="8dp"
-                    android:src="@drawable/ic_sort"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Sort" />
+                    android:contentDescription="Sắp xếp"
+                    android:src="@drawable/ic_sort"
+                    app:tint="?attr/colorOnSurfaceVariant" />
 
                 <ImageButton
                     android:id="@+id/btnMore"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:layout_marginStart="8dp"
-                    android:src="@drawable/ic_more"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="More" />
-
+                    android:contentDescription="Thêm"
+                    android:src="@drawable/ic_more"
+                    app:tint="?attr/colorOnSurfaceVariant" />
             </LinearLayout>
 
             <!-- Thanh công cụ khi đang chọn nhiều mục (thay cho hàng tiêu đề) -->
@@ -83,181 +102,233 @@
                 android:id="@+id/selectionBar"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
+                android:background="@drawable/bg_rounded_16"
+                android:backgroundTint="?attr/colorSecondaryContainer"
                 android:gravity="center_vertical"
+                android:minHeight="64dp"
+                android:orientation="horizontal"
+                android:paddingHorizontal="4dp"
                 android:visibility="gone">
 
                 <ImageButton
                     android:id="@+id/btnCloseSelection"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:src="@drawable/ic_close"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Bỏ chọn" />
+                    android:contentDescription="Bỏ chọn"
+                    android:src="@drawable/ic_close"
+                    app:tint="?attr/colorOnSecondaryContainer" />
 
                 <TextView
                     android:id="@+id/tvSelectionCount"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
                     android:layout_weight="1"
-                    android:layout_marginStart="8dp"
-                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-                    android:textColor="@color/on_surface" />
+                    android:textAppearance="?attr/textAppearanceTitleMedium"
+                    android:textColor="?attr/colorOnSecondaryContainer" />
 
                 <ImageButton
                     android:id="@+id/btnSelectAll"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:src="@drawable/ic_select_all"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Chọn tất cả" />
+                    android:contentDescription="Chọn tất cả"
+                    android:src="@drawable/ic_select_all"
+                    app:tint="?attr/colorOnSecondaryContainer" />
 
                 <ImageButton
                     android:id="@+id/btnMoveSelected"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:layout_marginStart="4dp"
-                    android:src="@drawable/ic_move"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Di chuyển" />
+                    android:contentDescription="Di chuyển"
+                    android:src="@drawable/ic_move"
+                    app:tint="?attr/colorOnSecondaryContainer" />
 
                 <ImageButton
                     android:id="@+id/btnDownloadSelected"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:layout_marginStart="4dp"
-                    android:src="@drawable/ic_download"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Tải xuống" />
+                    android:contentDescription="Tải xuống"
+                    android:src="@drawable/ic_download"
+                    app:tint="?attr/colorOnSecondaryContainer" />
 
                 <ImageButton
                     android:id="@+id/btnDeleteSelected"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:layout_marginStart="4dp"
-                    android:src="@drawable/ic_delete"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Xóa" />
-
+                    android:contentDescription="Xóa"
+                    android:src="@drawable/ic_delete"
+                    app:tint="?attr/colorOnSecondaryContainer" />
             </LinearLayout>
 
-            <!-- Search Bar (initially hidden) -->
+            <!-- Ô tìm kiếm dạng viên thuốc (ẩn cho đến khi bấm nút tìm) -->
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/searchLayout"
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                style="@style/Widget.CloudFolder.SearchField"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginHorizontal="8dp"
+                android:layout_marginTop="4dp"
                 android:visibility="gone"
-                app:startIconDrawable="@drawable/ic_search"
                 app:endIconMode="clear_text"
-                app:boxCornerRadiusTopStart="12dp"
-                app:boxCornerRadiusTopEnd="12dp"
-                app:boxCornerRadiusBottomStart="12dp"
-                app:boxCornerRadiusBottomEnd="12dp">
+                app:startIconDrawable="@drawable/ic_search"
+                app:startIconTint="?attr/colorOnSurfaceVariant">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/edtSearch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:inputType="text"
                     android:imeOptions="actionSearch"
-                    android:minHeight="48dp" />
-
+                    android:inputType="text"
+                    android:minHeight="52dp"
+                    android:paddingTop="0dp"
+                    android:paddingBottom="0dp" />
             </com.google.android.material.textfield.TextInputLayout>
 
-        </LinearLayout>
-
-        <!-- Hiện khi đang offline: dữ liệu lấy từ bản lưu cục bộ (Room) -->
-        <TextView
-            android:id="@+id/tvOfflineBanner"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@color/surface_variant"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp"
-            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-            android:textColor="@color/on_surface_variant"
-            android:visibility="gone" />
-
-        <!-- Upload đang chờ mạng / đang chạy nền trong thư mục này -->
-        <TextView
-            android:id="@+id/tvUploads"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@color/primary_light"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp"
-            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-            android:textColor="@color/on_surface"
-            android:visibility="gone" />
-
-        <FrameLayout
-            android:id="@+id/fileContainer"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1">
-
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/recyclerItems"
+            <!-- Đang offline: dữ liệu lấy từ bản lưu cục bộ (Room) -->
+            <TextView
+                android:id="@+id/tvOfflineBanner"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:clipToPadding="false"
-                android:paddingBottom="100dp"
-                android:scrollbars="vertical" />
-
-            <LinearLayout
-                android:id="@+id/emptyView"
-                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:orientation="vertical"
-                android:gravity="center"
+                android:layout_marginHorizontal="8dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_rounded_16"
+                android:backgroundTint="?attr/colorTertiaryContainer"
+                android:drawablePadding="12dp"
+                android:gravity="center_vertical"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="12dp"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="?attr/colorOnTertiaryContainer"
                 android:visibility="gone"
-                android:padding="32dp">
+                app:drawableStartCompat="@drawable/ic_cloud_off"
+                app:drawableTint="?attr/colorOnTertiaryContainer" />
 
-                <ImageView
-                    android:layout_width="120dp"
-                    android:layout_height="120dp"
-                    android:src="@drawable/ic_folder_yellow"
-                    android:layout_marginBottom="16dp" />
+            <!-- Upload đang chờ mạng / đang chạy nền trong thư mục này -->
+            <LinearLayout
+                android:id="@+id/uploadsCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="8dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_rounded_16"
+                android:backgroundTint="?attr/colorPrimaryContainer"
+                android:orientation="vertical"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="12dp"
+                android:visibility="gone">
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:id="@+id/tvUploads"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Trống"
-                    android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
-                    android:textColor="@color/on_surface_variant"
-                    android:gravity="center" />
+                    android:drawablePadding="12dp"
+                    android:ellipsize="end"
+                    android:gravity="center_vertical"
+                    android:maxLines="2"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    android:textColor="?attr/colorOnPrimaryContainer"
+                    app:drawableStartCompat="@drawable/ic_cloud_upload"
+                    app:drawableTint="?attr/colorOnPrimaryContainer" />
 
+                <com.google.android.material.progressindicator.LinearProgressIndicator
+                    android:id="@+id/uploadProgress"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:max="100"
+                    app:trackCornerRadius="4dp"
+                    app:trackThickness="6dp" />
             </LinearLayout>
+        </LinearLayout>
+    </com.google.android.material.appbar.AppBarLayout>
 
-            <!-- Hiện trong lúc chờ dữ liệu lần đầu từ Firestore -->
-            <ProgressBar
-                android:id="@+id/progressBar"
+    <FrameLayout
+        android:id="@+id/fileContainer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        app:layout_behavior="@string/appbar_scrolling_view_behavior">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/recyclerItems"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingTop="4dp"
+            android:paddingBottom="112dp"
+            android:scrollbars="none" />
+
+        <!-- Trạng thái trống -->
+        <LinearLayout
+            android:id="@+id/emptyView"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:layout_marginBottom="64dp"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="40dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="112dp"
+                android:layout_height="112dp"
+                android:background="@drawable/bg_circle"
+                android:backgroundTint="?attr/colorPrimaryContainer"
+                android:contentDescription="@null"
+                android:padding="28dp"
+                android:src="@drawable/ic_folder_open"
+                app:tint="?attr/colorOnPrimaryContainer" />
+
+            <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:visibility="gone" />
+                android:layout_marginTop="20dp"
+                android:text="Chưa có gì ở đây"
+                android:textAppearance="?attr/textAppearanceTitleLarge"
+                android:textColor="?attr/colorOnSurface" />
 
-        </FrameLayout>
+            <TextView
+                android:id="@+id/tvEmptyHint"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:text="Nhấn Thêm mới để tải tệp lên, chụp ảnh hoặc tạo thư mục."
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+        </LinearLayout>
 
-    </LinearLayout>
+        <!-- Skeleton trong lúc chờ dữ liệu lần đầu (id progressBar để giữ tương thích code cũ) -->
+        <LinearLayout
+            android:id="@+id/progressBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingTop="4dp"
+            android:visibility="gone">
 
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
+            <include layout="@layout/item_skeleton" />
+            <include layout="@layout/item_skeleton" />
+            <include layout="@layout/item_skeleton" />
+            <include layout="@layout/item_skeleton" />
+            <include layout="@layout/item_skeleton" />
+            <include layout="@layout/item_skeleton" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
         android:id="@+id/fabAdd"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:contentDescription="@string/create_folder"
-        app:layout_anchor="@id/fileContainer"
-        app:layout_anchorGravity="bottom|end"
-        app:srcCompat="@drawable/ic_add"
-        app:tint="@color/white"
-        android:layout_margin="20dp"
-        app:elevation="8dp" />
+        android:layout_gravity="bottom|end"
+        android:layout_margin="16dp"
+        android:contentDescription="Thêm mới"
+        android:text="Thêm mới"
+        app:icon="@drawable/ic_add" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

@@ -1,104 +1,89 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Màn hình đăng nhập/đăng ký: logo + lời chào trên nền gradient nhẹ, bên dưới là thẻ chứa
+     hai tab Đăng nhập / Đăng ký (ViewPager2 với LoginFragment, RegisterFragment). -->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_auth_decorative">
+    android:background="?attr/colorSurface"
+    android:fillViewport="true">
 
-    <androidx.core.widget.NestedScrollView
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:fillViewport="true">
+        android:layout_height="wrap_content">
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="320dp"
+            android:background="@drawable/bg_header_gradient" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="32dp">
+            android:paddingHorizontal="24dp"
+            android:paddingTop="48dp"
+            android:paddingBottom="24dp">
 
-            <!-- Header Section with modern design -->
-            <androidx.cardview.widget.CardView
+            <ImageView
+                android:id="@+id/logo"
+                android:layout_width="80dp"
+                android:layout_height="80dp"
+                android:background="@drawable/bg_rounded_20"
+                android:backgroundTint="?attr/colorPrimary"
+                android:contentDescription="@string/app_name"
+                android:elevation="6dp"
+                android:padding="18dp"
+                android:src="@drawable/ic_cloud"
+                app:tint="?attr/colorOnPrimary" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:text="Chào mừng đến\nCloudFolder"
+                android:textAppearance="?attr/textAppearanceHeadlineLarge"
+                android:textColor="?attr/colorOnSurface" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Lưu trữ, sắp xếp và hỏi AI về tài liệu của bạn — mọi lúc, mọi nơi."
+                android:textAppearance="?attr/textAppearanceBodyLarge"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+
+            <com.google.android.material.card.MaterialCardView
+                style="@style/Widget.CloudFolder.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:cardCornerRadius="32dp"
-                app:cardElevation="8dp"
-                app:cardBackgroundColor="@color/glass_surface"
-                android:layout_marginBottom="32dp">
+                android:layout_marginTop="32dp"
+                app:cardBackgroundColor="?attr/colorSurfaceContainerLow">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:gravity="center_horizontal"
-                    android:background="@drawable/bg_gradient_light"
-                    android:padding="40dp">
+                    android:paddingTop="8dp">
 
-                    <androidx.cardview.widget.CardView
-                        android:layout_width="140dp"
-                        android:layout_height="140dp"
-                        app:cardCornerRadius="70dp"
-                        app:cardElevation="12dp"
-                        app:cardBackgroundColor="@color/white">
-
-                        <ImageView
-                            android:id="@+id/logo"
-                            android:layout_width="100dp"
-                            android:layout_height="100dp"
-                            android:layout_gravity="center"
-                            android:src="@drawable/ic_cloud_storage"
-                            android:contentDescription="@string/app_name"
-                            android:scaleType="centerInside" />
-                    </androidx.cardview.widget.CardView>
-
-                    <TextView
-                        android:layout_width="wrap_content"
+                    <com.google.android.material.tabs.TabLayout
+                        android:id="@+id/tabLayout"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="24dp"
-                        android:text="@string/app_name"
-                        android:textAppearance="@style/TextAppearance.Material3.HeadlineLarge"
-                        android:textStyle="bold"
-                        android:textColor="@color/primary_dark"
-                        android:shadowColor="#20000000"
-                        android:shadowDx="0"
-                        android:shadowDy="2"
-                        android:shadowRadius="4" />
+                        android:layout_marginHorizontal="16dp"
+                        android:background="@android:color/transparent"
+                        app:tabGravity="fill"
+                        app:tabIndicatorFullWidth="true"
+                        app:tabMode="fixed"
+                        app:tabTextAppearance="?attr/textAppearanceTitleSmall" />
 
-                    <TextView
-                        android:layout_width="wrap_content"
+                    <androidx.viewpager2.widget.ViewPager2
+                        android:id="@+id/viewPager"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:text="Quản lý tài liệu thông minh và an toàn"
-                        android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
-                        android:textColor="@color/on_surface_variant"
-                        android:gravity="center" />
-
+                        android:minHeight="320dp" />
                 </LinearLayout>
-            </androidx.cardview.widget.CardView>
-
-            <!-- Tab Layout -->
-            <com.google.android.material.tabs.TabLayout
-                android:id="@+id/tabLayout"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="24dp"
-                app:tabIndicatorFullWidth="false"
-                app:tabIndicatorHeight="3dp"
-                app:tabIndicatorColor="@color/primary"
-                app:tabSelectedTextColor="@color/primary"
-                app:tabTextColor="@color/on_surface_variant"
-                app:tabRippleColor="@color/primary_light"
-                app:tabMode="fixed"
-                app:tabGravity="fill" />
-
-            <!-- ViewPager -->
-            <androidx.viewpager2.widget.ViewPager2
-                android:id="@+id/viewPager"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="300dp" />
-
+            </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
-    </androidx.core.widget.NestedScrollView>
-
-</androidx.coordinatorlayout.widget.CoordinatorLayout>
-
+    </FrameLayout>
+</androidx.core.widget.NestedScrollView>

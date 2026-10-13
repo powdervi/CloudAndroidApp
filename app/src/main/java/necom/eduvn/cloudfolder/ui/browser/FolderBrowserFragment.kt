@@ -1,6 +1,7 @@
 package necom.eduvn.cloudfolder.ui.browser
 
 import android.Manifest
+import android.animation.ValueAnimator
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -24,7 +25,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
-import androidx.core.widget.TextViewCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
@@ -33,11 +33,14 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import necom.eduvn.cloudfolder.R
+import necom.eduvn.cloudfolder.ui.common.showWithIcons
 import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Folder
 import necom.eduvn.cloudfolder.data.model.Share
@@ -45,6 +48,7 @@ import necom.eduvn.cloudfolder.data.sync.SyncStatus
 import necom.eduvn.cloudfolder.data.upload.UploadInfo
 import necom.eduvn.cloudfolder.data.upload.UploadState
 import necom.eduvn.cloudfolder.databinding.FragmentFolderBrowserBinding
+import necom.eduvn.cloudfolder.ui.common.Motion
 import necom.eduvn.cloudfolder.util.FormatUtils
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -94,6 +98,10 @@ class FolderBrowserFragment : Fragment() {
     private var summarizingDialog: AlertDialog? = null
     private var downloadReceiver: BroadcastReceiver? = null
 
+    // Hiệu ứng: danh sách chỉ chạy animation xuất hiện ở lần có dữ liệu đầu tiên; skeleton nhấp nháy khi tải.
+    private var listAnimated = false
+    private var skeletonPulse: ValueAnimator? = null
+
     // Xin quyền thông báo (Android 13+) để báo kết quả upload chạy nền; từ chối thì app vẫn upload bình thường.
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -139,6 +147,11 @@ class FolderBrowserFragment : Fragment() {
             uri?.let { viewModel.download(file, it) }
         }
 
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Motion.sharedAxisX(this)
+    }
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentFolderBrowserBinding.inflate(inflater, container, false)
         return binding.root
@@ -150,6 +163,12 @@ class FolderBrowserFragment : Fragment() {
         binding.recyclerItems.layoutManager = LinearLayoutManager(requireContext())
         binding.recyclerItems.adapter = adapter
         binding.fabAdd.setOnClickListener { showCreateMenu() }
+        // Cuộn xuống thì thu gọn nút "Thêm mới" thành nút tròn, cuộn lên thì mở rộng lại.
+        binding.recyclerItems.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                if (dy > 8) binding.fabAdd.shrink() else if (dy < -8) binding.fabAdd.extend()
+            }
+        })
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, selectionBackCallback)
         setupSelectionBar()
 
@@ -179,20 +198,17 @@ class FolderBrowserFragment : Fragment() {
     private fun setupHeader() {
         if (viewModel.isRoot) {
             binding.btnBack.visibility = View.GONE
+            binding.tvGreeting.visibility = View.VISIBLE
             binding.tvTitle.text = getString(R.string.my_folders)
-            TextViewCompat.setTextAppearance(binding.tvTitle, com.google.android.material.R.style.TextAppearance_Material3_HeadlineMedium)
-            binding.tvTitle.setTypeface(binding.tvTitle.typeface, android.graphics.Typeface.BOLD)
+            binding.tvTitle.setTextAppearance(themeAttr(com.google.android.material.R.attr.textAppearanceHeadlineSmall))
             binding.edtSearch.hint = getString(R.string.search_folders)
             binding.btnMore.setOnClickListener { showMoreMenu(it) }
         } else {
             binding.btnMore.visibility = View.GONE
             binding.tvTitle.text = viewModel.folderName
-            TextViewCompat.setTextAppearance(binding.tvTitle, com.google.android.material.R.style.TextAppearance_Material3_BodyLarge)
             binding.edtSearch.hint = getString(R.string.search_files)
             binding.btnBack.setOnClickListener { findNavController().popBackStack() }
         }
-        binding.tvTitle.setTextColor(ContextCompat.getColor(requireContext(), R.color.on_surface))
-
         binding.btnSearch.setOnClickListener { viewModel.toggleSearch() }
         binding.edtSearch.doAfterTextChanged { viewModel.setQuery(it?.toString().orEmpty()) }
         binding.btnSort.setOnClickListener { showSortMenu(it) }
@@ -202,7 +218,11 @@ class FolderBrowserFragment : Fragment() {
         adapter.submitList(state.items)
         adapter.setSelection(state.selectedKeys)
         renderSelection(state.selectedKeys.size)
-        binding.progressBar.visibility = if (state.isLoading) View.VISIBLE else View.GONE
+        renderSkeleton(state.isLoading)
+        if (!state.isLoading && state.items.isNotEmpty() && !listAnimated) {
+            listAnimated = true
+            Motion.animateListEntry(binding.recyclerItems)
+        }
         binding.emptyView.visibility = if (!state.isLoading && state.items.isEmpty()) View.VISIBLE else View.GONE
 
         val wasSearchVisible = binding.searchLayout.visibility == View.VISIBLE
@@ -256,9 +276,22 @@ class FolderBrowserFragment : Fragment() {
         } ?: "Đang offline — chưa có dữ liệu đồng bộ"
     }
 
-    // Upload chạy nền nên không chặn màn hình bằng dialog, chỉ hiện một dòng trạng thái.
+    // Skeleton nhấp nháy trong lúc chờ dữ liệu lần đầu.
+    private fun renderSkeleton(loading: Boolean) {
+        binding.progressBar.visibility = if (loading) View.VISIBLE else View.GONE
+        if (loading && skeletonPulse == null) skeletonPulse = Motion.pulse(binding.progressBar)
+        if (!loading) {
+            skeletonPulse?.cancel()
+            skeletonPulse = null
+        }
+    }
+
+    // Upload chạy nền nên không chặn màn hình bằng dialog, chỉ hiện một thẻ trạng thái + thanh tiến độ.
     private fun renderUploads(uploads: List<UploadInfo>) {
-        binding.tvUploads.visibility = if (uploads.isEmpty()) View.GONE else View.VISIBLE
+        binding.uploadsCard.visibility = if (uploads.isEmpty()) View.GONE else View.VISIBLE
+        val running = uploads.filter { it.state == UploadState.RUNNING }
+        binding.uploadProgress.isIndeterminate = running.isEmpty()
+        if (running.isNotEmpty()) binding.uploadProgress.setProgressCompat(running.sumOf { it.progress } / running.size, true)
         binding.tvUploads.text = "Đang tải lên: " + uploads.joinToString(" · ") { upload ->
             if (upload.state == UploadState.RUNNING) "${upload.fileName} ${upload.progress}%" else "${upload.fileName} (đang chờ)"
         }
@@ -331,7 +364,7 @@ class FolderBrowserFragment : Fragment() {
             }
             true
         }
-        popupMenu.show()
+        popupMenu.showWithIcons()
     }
 
     private fun showSortMenu(anchor: View) {
@@ -350,15 +383,14 @@ class FolderBrowserFragment : Fragment() {
             viewModel.setSortType(type)
             true
         }
-        popupMenu.show()
+        popupMenu.showWithIcons()
     }
 
     private fun showCreateMenu() {
         val menuView = LayoutInflater.from(requireContext()).inflate(R.layout.menu_create_options, null)
-        val dialog = MaterialAlertDialogBuilder(requireContext())
-            .setView(menuView)
-            .setCancelable(true)
-            .show()
+        val dialog = BottomSheetDialog(requireContext())
+        dialog.setContentView(menuView)
+        dialog.show()
 
         // Đóng menu trước khi mở hành động con, tránh menu còn nằm chồng bên dưới.
         menuView.findViewById<View>(R.id.optionUploadFile)?.setOnClickListener {
@@ -600,6 +632,9 @@ class FolderBrowserFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        skeletonPulse?.cancel()
+        skeletonPulse = null
+        listAnimated = false
         // Đóng dialog đang mở để không rò rỉ window; UiState sẽ dựng lại khi view được tạo lại.
         downloadDialog?.dismiss()
         downloadDialog = null
@@ -607,4 +642,11 @@ class FolderBrowserFragment : Fragment() {
         summarizingDialog = null
         _binding = null
     }
+}
+
+// Đọc một style (ví dụ textAppearance) từ theme hiện tại.
+private fun Fragment.themeAttr(attr: Int): Int {
+    val value = android.util.TypedValue()
+    requireContext().theme.resolveAttribute(attr, value, true)
+    return value.resourceId
 }

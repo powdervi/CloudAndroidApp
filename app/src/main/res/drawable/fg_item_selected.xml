@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Phủ màu lên dòng đang được chọn; dùng foreground để vẫn giữ hiệu ứng gợn sóng của background. -->
-<selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@color/selection_overlay" android:state_activated="true" />
-    <item android:drawable="@android:color/transparent" />
-</selector>

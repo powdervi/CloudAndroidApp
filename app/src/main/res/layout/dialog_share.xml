@@ -1,24 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nhập email người nhận khi chia sẻ folder/file (chỉ xem) -->
-<com.google.android.material.textfield.TextInputLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:hint="Email người nhận"
-    android:padding="8dp"
-    app:startIconDrawable="@drawable/ic_email"
-    app:boxStrokeColor="@color/primary"
-    app:boxCornerRadiusTopStart="16dp"
-    app:boxCornerRadiusTopEnd="16dp"
-    app:boxCornerRadiusBottomStart="16dp"
-    app:boxCornerRadiusBottomEnd="16dp">
+    android:paddingHorizontal="24dp"
+    android:paddingTop="12dp">
 
-    <com.google.android.material.textfield.TextInputEditText
-        android:id="@+id/edtEmail"
+    <com.google.android.material.textfield.TextInputLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:inputType="textEmailAddress"
-        android:minHeight="56dp" />
+        android:hint="Email người nhận"
+        app:startIconDrawable="@drawable/ic_email">
 
-</com.google.android.material.textfield.TextInputLayout>
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/edtEmail"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:inputType="textEmailAddress" />
+    </com.google.android.material.textfield.TextInputLayout>
+</FrameLayout>

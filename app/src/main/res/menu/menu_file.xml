@@ -11,7 +11,7 @@
     <item
         android:id="@+id/action_summarize"
         android:title="@string/ai_summarize"
-        android:icon="@drawable/ic_ai" />
+        android:icon="@drawable/ic_summarize" />
     <item
         android:id="@+id/action_delete"
         android:title="@string/delete_file"

@@ -11,9 +11,15 @@ import necom.eduvn.cloudfolder.data.FirebaseRepository
 import necom.eduvn.cloudfolder.databinding.FragmentLauncherBinding
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import necom.eduvn.cloudfolder.ui.common.Motion
 
 @AndroidEntryPoint
 class LauncherFragment : Fragment() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Motion.fadeThrough(this)
+    }
 
     private var _binding: FragmentLauncherBinding? = null
     private val binding get() = _binding!!
@@ -37,7 +43,7 @@ class LauncherFragment : Fragment() {
             } else {
                 findNavController().navigate(R.id.action_launcher_to_dashboard)
             }
-        }, 400)
+        }, 250)
     }
 
     override fun onDestroyView() {

@@ -22,10 +22,16 @@ import necom.eduvn.cloudfolder.data.model.Folder
 import necom.eduvn.cloudfolder.databinding.FragmentSharedBrowserBinding
 import necom.eduvn.cloudfolder.ui.browser.FileFolderAdapter
 import necom.eduvn.cloudfolder.ui.browser.FileFolderItem
+import necom.eduvn.cloudfolder.ui.common.Motion
 
 // Danh sách "Được chia sẻ với tôi" (folderId rỗng) và nội dung thư mục được chia sẻ, chỉ xem.
 @AndroidEntryPoint
 class SharedBrowserFragment : Fragment() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Motion.sharedAxisX(this)
+    }
 
     private var _binding: FragmentSharedBrowserBinding? = null
     private val binding get() = _binding!!

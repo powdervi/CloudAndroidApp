@@ -17,9 +17,15 @@ import necom.eduvn.cloudfolder.R
 import necom.eduvn.cloudfolder.databinding.FragmentTrashBinding
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
+import necom.eduvn.cloudfolder.ui.common.Motion
 
 @AndroidEntryPoint
 class TrashFragment : Fragment() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Motion.sharedAxisX(this)
+    }
 
     private var _binding: FragmentTrashBinding? = null
     private val binding get() = _binding!!

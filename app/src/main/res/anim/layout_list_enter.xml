@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Các dòng xuất hiện lần lượt, mỗi dòng trễ 6% thời lượng so với dòng trước. -->
+<layoutAnimation xmlns:android="http://schemas.android.com/apk/res/android"
+    android:animation="@anim/item_list_enter"
+    android:animationOrder="normal"
+    android:delay="6%" />

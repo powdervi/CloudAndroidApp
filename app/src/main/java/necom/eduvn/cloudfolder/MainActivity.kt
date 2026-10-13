@@ -4,6 +4,7 @@ package necom.eduvn.cloudfolder
 import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
@@ -18,6 +19,8 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // targetSdk 35+ luôn vẽ tràn viền: bật chủ động để icon status bar
         // tự đổi màu theo theme (tránh icon trắng trên nền trắng).
+        // Màn hình khởi động chuẩn Android 12 (SplashScreen API); phải gọi trước super.onCreate.
+        installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)

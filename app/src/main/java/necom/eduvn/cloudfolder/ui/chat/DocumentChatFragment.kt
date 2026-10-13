@@ -14,10 +14,16 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import necom.eduvn.cloudfolder.databinding.FragmentDocumentChatBinding
+import necom.eduvn.cloudfolder.ui.common.Motion
 
 // Màn hình hỏi đáp với AI về nội dung một file; logic nằm ở DocumentChatViewModel.
 @AndroidEntryPoint
 class DocumentChatFragment : Fragment() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Motion.sharedAxisX(this)
+    }
 
     private var _binding: FragmentDocumentChatBinding? = null
     private val binding get() = _binding!!
@@ -49,7 +55,6 @@ class DocumentChatFragment : Fragment() {
         binding.tvTyping.visibility = if (state.isAnswering) View.VISIBLE else View.GONE
         val canSend = state.canAsk && !state.isAnswering
         binding.btnSend.isEnabled = canSend
-        binding.btnSend.alpha = if (canSend) 1f else 0.4f
         binding.edtQuestion.isEnabled = state.canAsk
 
         val hadNewMessages = state.messages.size != adapter.itemCount

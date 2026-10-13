@@ -201,6 +201,33 @@
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">14dp</item>
     </style>
-    <!-- Giữ tạm cho fragment_login/register cũ -->
-    <style name="Widget.CloudFolder.Button" parent="Widget.CloudFolder.Button.Large" />
+    <!-- Ô lựa chọn trong bottom sheet "Thêm mới" -->
+    <style name="Widget.CloudFolder.CreateOption" parent="">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:gravity">center_horizontal</item>
+        <item name="android:paddingTop">16dp</item>
+        <item name="android:paddingBottom">16dp</item>
+        <item name="android:background">@drawable/bg_list_item</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <style name="Widget.CloudFolder.CreateOptionIcon" parent="">
+        <item name="android:layout_width">64dp</item>
+        <item name="android:layout_height">64dp</item>
+        <item name="android:padding">18dp</item>
+        <item name="android:background">@drawable/bg_rounded_20</item>
+        <item name="android:contentDescription">@null</item>
+    </style>
+
+    <style name="Widget.CloudFolder.CreateOptionLabel" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">10dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceLabelLarge</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
 </resources>
