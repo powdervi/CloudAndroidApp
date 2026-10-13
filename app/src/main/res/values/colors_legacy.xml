@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Màu cũ, giữ tạm cho các màn hình chưa chuyển sang theme mới (phase10-ui-ux đang làm dở). -->
+    
+    <!-- 🌈 Vibrant Color Palette - Fresh & Modern -->
+    <color name="primary">#00BCD4</color>              <!-- Cyan -->
+    <color name="primary_dark">#0097A7</color>         <!-- Dark Cyan -->
+    <color name="primary_light">#B2EBF2</color>        <!-- Light Cyan -->
+    <color name="on_primary">#FFFFFF</color>
+    
+    <color name="secondary">#FF6B9D</color>            <!-- Pink -->
+    <color name="secondary_light">#FFE0EC</color>      <!-- Light Pink -->
+    <color name="on_secondary">#FFFFFF</color>
+    
+    <color name="tertiary">#FFA726</color>             <!-- Orange -->
+    <color name="tertiary_light">#FFE0B2</color>       <!-- Light Orange -->
+    
+    <color name="surface">#FFFFFF</color>
+    <color name="surface_variant">#F5F5F5</color>
+    <color name="on_surface">#1A1A1A</color>
+    <color name="on_surface_variant">#666666</color>
+    
+    <color name="background">#FAFAFA</color>
+    <color name="on_background">#1A1A1A</color>
+    
+    <color name="error">#FF5252</color>
+    <color name="on_error">#FFFFFF</color>
+    
+    <!-- 🎨 Vibrant Gradient Colors -->
+    <color name="gradient_cyan_start">#00BCD4</color>      <!-- Cyan -->
+    <color name="gradient_cyan_mid">#00E5FF</color>        <!-- Bright Cyan -->
+    <color name="gradient_cyan_end">#18FFFF</color>        <!-- Light Cyan -->
+    
+    <color name="gradient_pink_start">#FF6B9D</color>      <!-- Pink -->
+    <color name="gradient_pink_mid">#FF8FAB</color>        <!-- Mid Pink -->
+    <color name="gradient_pink_end">#FFB3C6</color>        <!-- Light Pink -->
+    
+    <color name="gradient_orange_start">#FF6F00</color>    <!-- Deep Orange -->
+    <color name="gradient_orange_mid">#FFA726</color>      <!-- Orange -->
+    <color name="gradient_orange_end">#FFCA28</color>      <!-- Yellow Orange -->
+    
+    <color name="gradient_purple_start">#9C27B0</color>    <!-- Purple -->
+    <color name="gradient_purple_mid">#BA68C8</color>      <!-- Light Purple -->
+    <color name="gradient_purple_end">#E1BEE7</color>      <!-- Very Light Purple -->
+    
+    <color name="gradient_green_start">#00C853</color>     <!-- Green -->
+    <color name="gradient_green_mid">#00E676</color>       <!-- Light Green -->
+    <color name="gradient_green_end">#69F0AE</color>       <!-- Very Light Green -->
+    
+    <color name="gradient_blue_start">#2979FF</color>      <!-- Blue -->
+    <color name="gradient_blue_mid">#448AFF</color>        <!-- Light Blue -->
+    <color name="gradient_blue_end">#82B1FF</color>        <!-- Very Light Blue -->
+    
+    <!-- 💎 Accent Colors - Vibrant -->
+    <color name="accent_cyan">#00E5FF</color>
+    <color name="accent_pink">#FF4081</color>
+    <color name="accent_orange">#FF9800</color>
+    <color name="accent_purple">#AB47BC</color>
+    <color name="accent_green">#00E676</color>
+    <color name="accent_blue">#2979FF</color>
+    <color name="accent_yellow">#FFD600</color>
+    <color name="accent_lime">#AEEA00</color>
+    
+    <!-- 🌟 Special Effect Colors -->
+    <color name="gradient_rainbow_1">#FF6B9D</color>       <!-- Pink -->
+    <color name="gradient_rainbow_2">#FFA726</color>       <!-- Orange -->
+    <color name="gradient_rainbow_3">#FFD600</color>       <!-- Yellow -->
+    <color name="gradient_rainbow_4">#00E676</color>       <!-- Green -->
+    <color name="gradient_rainbow_5">#00E5FF</color>       <!-- Cyan -->
+    <color name="gradient_rainbow_6">#448AFF</color>       <!-- Blue -->
+    <color name="gradient_rainbow_7">#AB47BC</color>       <!-- Purple -->
+    
+    <!-- 🎴 Card & Surface Colors -->
+    <color name="card_background">#FFFFFF</color>
+    <color name="card_elevated">#FFFFFF</color>
+    <color name="card_cyan">#E0F7FA</color>
+    <color name="card_pink">#FCE4EC</color>
+    <color name="card_orange">#FFF3E0</color>
+    <color name="card_green">#E8F5E9</color>
+    
+    <!-- 🔮 Glassmorphism Colors -->
+    <color name="glass_surface">#F5FFFFFF</color>
+    <color name="glass_stroke">#80FFFFFF</color>
+    <color name="glass_cyan">#80B2EBF2</color>
+    <color name="glass_pink">#80FFE0EC</color>
+    
+    <!-- 🌑 Shadow Colors -->
+    <color name="shadow_light">#08000000</color>
+    <color name="shadow_medium">#15000000</color>
+    <color name="shadow_dark">#25000000</color>
+    <color name="shadow_colored_cyan">#4000BCD4</color>
+    <color name="shadow_colored_pink">#40FF6B9D</color>
+    <!-- Lớp phủ lên dòng đang được chọn (chế độ chọn nhiều) -->
+    <color name="selection_overlay">#3300BCD4</color>
+</resources>

@@ -1,5 +1,6 @@
 package necom.eduvn.cloudfolder.ui.trash
 
+import necom.eduvn.cloudfolder.ui.common.FileVisuals
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.widget.PopupMenu
@@ -83,12 +84,12 @@ class TrashAdapter(
             badge.context.getString(R.string.days_left, daysLeft)
         }
 
-        val colorRes = when {
-            daysLeft <= 3 -> R.color.error
-            daysLeft <= 10 -> R.color.tertiary
-            else -> R.color.primary
+        val (container, onContainer) = when {
+            daysLeft <= 3 -> com.google.android.material.R.attr.colorErrorContainer to com.google.android.material.R.attr.colorOnErrorContainer
+            daysLeft <= 10 -> com.google.android.material.R.attr.colorTertiaryContainer to com.google.android.material.R.attr.colorOnTertiaryContainer
+            else -> com.google.android.material.R.attr.colorSecondaryContainer to com.google.android.material.R.attr.colorOnSecondaryContainer
         }
-        badge.background.mutate().setTint(ContextCompat.getColor(badge.context, colorRes))
+        FileVisuals.tintBadge(badge, container, onContainer)
     }
 
     private fun showTrashMenu(anchor: android.view.View, onRestore: () -> Unit, onDeleteForever: () -> Unit) {
@@ -133,20 +134,7 @@ class TrashAdapter(
             bindDaysLeft(binding.tvDaysLeft, file.deletedAt)
             binding.root.setOnClickListener(null)
 
-            val isImageOrVideo = FormatUtils.isImageOrVideo(file.mimeType)
-            if (isImageOrVideo && file.downloadUrl.isNotEmpty()) {
-                binding.imgThumbnail.visibility = ViewGroup.VISIBLE
-                binding.layoutIcon.visibility = ViewGroup.GONE
-                binding.imgThumbnail.load(file.downloadUrl) {
-                    crossfade(true)
-                    placeholder(R.drawable.ic_document)
-                    error(R.drawable.ic_document)
-                }
-            } else {
-                binding.imgThumbnail.visibility = ViewGroup.GONE
-                binding.layoutIcon.visibility = ViewGroup.VISIBLE
-                binding.tvBadgeText.text = FormatUtils.iconLabel(file.name, file.mimeType)
-            }
+            FileVisuals.bindFileIcon(binding, file)
 
             binding.btnMenu.setOnClickListener { view ->
                 showTrashMenu(view, { onRestoreFile(file) }, { onDeleteFileForever(file) })

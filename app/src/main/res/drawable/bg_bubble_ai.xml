@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Bong bóng câu trả lời của AI trong màn hỏi đáp tài liệu -->
+<!-- Bong bóng trả lời của AI: nền tonal, góc dưới bên trái nhọn hơn. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="@color/white" />
-    <stroke android:width="1dp" android:color="@color/surface_variant" />
+    <solid android:color="?attr/colorSurfaceContainerHigh" />
     <corners
-        android:topLeftRadius="18dp"
-        android:topRightRadius="18dp"
-        android:bottomLeftRadius="4dp"
-        android:bottomRightRadius="18dp" />
+        android:topLeftRadius="20dp"
+        android:topRightRadius="20dp"
+        android:bottomLeftRadius="6dp"
+        android:bottomRightRadius="20dp" />
 </shape>

@@ -6,12 +6,12 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import coil.load
 import necom.eduvn.cloudfolder.R
 import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Folder
 import necom.eduvn.cloudfolder.databinding.ItemFileBinding
 import necom.eduvn.cloudfolder.databinding.ItemFolderBinding
+import necom.eduvn.cloudfolder.ui.common.FileVisuals
 import necom.eduvn.cloudfolder.util.FormatUtils
 
 class FileFolderAdapter(
@@ -105,8 +105,9 @@ class FileFolderAdapter(
         }
     }
 
-    private fun bindSelection(root: View, menu: View, item: FileFolderItem) {
+    private fun bindSelection(root: View, menu: View, check: View, item: FileFolderItem) {
         root.isActivated = item.key in selectedKeys
+        check.visibility = if (root.isActivated) View.VISIBLE else View.GONE
         menu.visibility = if (readOnly || isSelecting) ViewGroup.GONE else ViewGroup.VISIBLE
     }
 
@@ -122,7 +123,7 @@ class FileFolderAdapter(
     inner class FolderViewHolder(private val binding: ItemFolderBinding) :
         RecyclerView.ViewHolder(binding.root) {
 
-        fun bindSelection(item: FileFolderItem) = this@FileFolderAdapter.bindSelection(binding.root, binding.btnMenu, item)
+        fun bindSelection(item: FileFolderItem) = this@FileFolderAdapter.bindSelection(binding.root, binding.btnMenu, binding.imgSelected, item)
 
         fun bind(folder: Folder) {
             binding.tvName.text = folder.name
@@ -170,7 +171,7 @@ class FileFolderAdapter(
     inner class FileViewHolder(private val binding: ItemFileBinding) :
         RecyclerView.ViewHolder(binding.root) {
 
-        fun bindSelection(item: FileFolderItem) = this@FileFolderAdapter.bindSelection(binding.root, binding.btnMenu, item)
+        fun bindSelection(item: FileFolderItem) = this@FileFolderAdapter.bindSelection(binding.root, binding.btnMenu, binding.imgSelected, item)
 
         fun bind(file: CloudFile) {
             binding.tvName.text = file.name
@@ -179,31 +180,7 @@ class FileFolderAdapter(
             binding.tvMeta.text = subtitleFor?.invoke(FileFolderItem.FileItem(file)) ?: "$date | $size"
             bindSelection(FileFolderItem.FileItem(file))
 
-            // Check if file is image or video
-            val isImageOrVideo = FormatUtils.isImageOrVideo(file.mimeType)
-
-            if (isImageOrVideo && file.downloadUrl.isNotEmpty()) {
-                binding.imgThumbnail.visibility = ViewGroup.VISIBLE
-                binding.layoutIcon.visibility = ViewGroup.GONE
-
-                binding.imgThumbnail.load(file.downloadUrl) {
-                    crossfade(true)
-                    placeholder(R.drawable.ic_document)
-                    error(R.drawable.ic_document)
-                    listener(
-                        onSuccess = { _, _ -> },
-                        onError = { _, _ ->
-                            binding.imgThumbnail.visibility = ViewGroup.GONE
-                            binding.layoutIcon.visibility = ViewGroup.VISIBLE
-                            binding.tvBadgeText.text = FormatUtils.iconLabel(file.name, file.mimeType)
-                        }
-                    )
-                }
-            } else {
-                binding.imgThumbnail.visibility = ViewGroup.GONE
-                binding.layoutIcon.visibility = ViewGroup.VISIBLE
-                binding.tvBadgeText.text = FormatUtils.iconLabel(file.name, file.mimeType)
-            }
+            FileVisuals.bindFileIcon(binding, file)
 
             bindClicks(binding.root, FileFolderItem.FileItem(file)) { onFileClick(file) }
 
