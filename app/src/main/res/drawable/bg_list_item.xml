@@ -1,27 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nền một dòng file/thư mục: bo góc, có ripple khi chạm, tô màu secondaryContainer khi đang được chọn
-     (isActivated = true, xem FileFolderAdapter.bindSelection). -->
-<ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="?attr/colorControlHighlight">
+<!-- Nền một dòng danh sách: ripple khi chạm, nền surfaceVariant khi đang được chọn (isActivated). -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="?attr/colorControlHighlight">
     <item android:id="@android:id/mask">
-        <shape android:shape="rectangle">
-            <corners android:radius="20dp" />
-            <solid android:color="@android:color/white" />
-        </shape>
+        <color android:color="@android:color/white" />
     </item>
     <item>
         <selector>
             <item android:state_activated="true">
-                <shape android:shape="rectangle">
-                    <corners android:radius="20dp" />
-                    <solid android:color="?attr/colorSecondaryContainer" />
-                </shape>
+                <color android:color="@color/cf_surface2" />
             </item>
             <item>
-                <shape android:shape="rectangle">
-                    <corners android:radius="20dp" />
-                    <solid android:color="@android:color/transparent" />
-                </shape>
+                <color android:color="@android:color/transparent" />
             </item>
         </selector>
     </item>

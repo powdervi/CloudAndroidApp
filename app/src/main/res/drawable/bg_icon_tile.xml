@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Ô vuông bo góc chứa icon loại file; màu nền đặt bằng backgroundTint theo loại file. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <corners android:radius="14dp" />
-    <solid android:color="@android:color/white" />
-</shape>

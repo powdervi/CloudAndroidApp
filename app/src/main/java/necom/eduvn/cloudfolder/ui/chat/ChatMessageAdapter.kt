@@ -2,7 +2,7 @@ package necom.eduvn.cloudfolder.ui.chat
 
 import android.view.LayoutInflater
 import android.view.ViewGroup
-import com.google.android.material.color.MaterialColors
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -35,8 +35,9 @@ class ChatMessageAdapter : ListAdapter<ChatMessage, RecyclerView.ViewHolder>(Dif
             is UserViewHolder -> holder.binding.tvMessage.text = message.text
             is AiViewHolder -> {
                 holder.binding.tvMessage.text = message.text
-                val attr = if (message.isError) androidx.appcompat.R.attr.colorError else com.google.android.material.R.attr.colorOnSurface
-                holder.binding.tvMessage.setTextColor(MaterialColors.getColor(holder.itemView, attr))
+                holder.binding.tvMessage.setTextColor(
+                    ContextCompat.getColor(holder.itemView.context, if (message.isError) R.color.cf_error else R.color.cf_text)
+                )
             }
         }
     }

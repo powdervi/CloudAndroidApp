@@ -1,35 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tin nhắn của AI: avatar nhỏ + bong bóng tonal bên trái -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<!-- Câu trả lời của AI: chữ thường bên trái, không nền (đọc như văn bản). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:gravity="bottom"
-    android:orientation="horizontal"
-    android:paddingVertical="4dp"
-    android:paddingStart="12dp"
-    android:paddingEnd="48dp">
-
-    <ImageView
-        android:layout_width="28dp"
-        android:layout_height="28dp"
-        android:background="@drawable/bg_circle"
-        android:backgroundTint="?attr/colorTertiaryContainer"
-        android:contentDescription="@null"
-        android:padding="6dp"
-        android:src="@drawable/ic_ai"
-        app:tint="?attr/colorOnTertiaryContainer" />
+    android:paddingStart="20dp"
+    android:paddingTop="7dp"
+    android:paddingEnd="48dp"
+    android:paddingBottom="7dp">
 
     <TextView
         android:id="@+id/tvMessage"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
-        android:background="@drawable/bg_bubble_ai"
-        android:lineSpacingExtra="2dp"
-        android:paddingHorizontal="16dp"
-        android:paddingVertical="10dp"
-        android:textAppearance="?attr/textAppearanceBodyMedium"
-        android:textColor="?attr/colorOnSurface"
+        android:lineSpacingExtra="3dp"
+        android:textAppearance="?attr/textAppearanceBodyLarge"
         android:textIsSelectable="true" />
-</LinearLayout>
+</FrameLayout>

@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tab Tôi: tài khoản, dung lượng và các trang phụ (Thống kê, Thùng rác, Giao diện, Dữ liệu ngoại tuyến, Đăng xuất). -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/cf_bg">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingBottom="24dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="20dp"
+            android:paddingTop="24dp">
+
+            <TextView
+                android:id="@+id/tvAvatar"
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:background="@drawable/bg_circle"
+                android:backgroundTint="@color/cf_accent_fill"
+                android:gravity="center"
+                android:textAppearance="?attr/textAppearanceTitleLarge"
+                android:textColor="@color/cf_accent_text"
+                android:textSize="28sp" />
+
+            <TextView
+                android:id="@+id/tvEmail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textAppearance="?attr/textAppearanceTitleLarge" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Gói miễn phí · 5 GB"
+                android:textAppearance="?attr/textAppearanceBodySmall"
+                android:textSize="15sp" />
+
+            <com.google.android.material.progressindicator.LinearProgressIndicator
+                android:id="@+id/progressStorage"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:max="1000" />
+
+            <TextView
+                android:id="@+id/tvStorage"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:textAppearance="?attr/textAppearanceBodySmall" />
+        </LinearLayout>
+
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="16dp" />
+
+        <include
+            android:id="@+id/rowStats"
+            layout="@layout/item_setting_row" />
+
+        <include
+            android:id="@+id/rowTrash"
+            layout="@layout/item_setting_row" />
+
+        <include
+            android:id="@+id/rowTheme"
+            layout="@layout/item_setting_row" />
+
+        <include
+            android:id="@+id/rowOffline"
+            layout="@layout/item_setting_row" />
+
+        <TextView
+            android:id="@+id/rowLogout"
+            style="@style/Widget.CF.SheetRow.Danger"
+            android:layout_height="64dp"
+            android:text="Đăng xuất"
+            app:drawableStartCompat="@drawable/ic_logout" />
+    </LinearLayout>
+</ScrollView>

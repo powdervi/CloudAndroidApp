@@ -4,7 +4,6 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -18,6 +17,7 @@ import necom.eduvn.cloudfolder.databinding.FragmentTrashBinding
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import necom.eduvn.cloudfolder.ui.common.Motion
+import necom.eduvn.cloudfolder.ui.common.showSnackbar
 
 @AndroidEntryPoint
 class TrashFragment : Fragment() {
@@ -64,14 +64,13 @@ class TrashFragment : Fragment() {
                 launch {
                     viewModel.uiState.collect { state ->
                         adapter.submitList(state.items)
+                        binding.btnEmptyTrash.isEnabled = state.items.isNotEmpty()
                         binding.emptyView.visibility =
                             if (!state.isLoading && state.items.isEmpty()) View.VISIBLE else View.GONE
                     }
                 }
                 launch {
-                    viewModel.messages.collect {
-                        Toast.makeText(requireContext(), it.asString(requireContext()), Toast.LENGTH_LONG).show()
-                    }
+                    viewModel.messages.collect { showSnackbar(it.asString(requireContext())) }
                 }
             }
         }

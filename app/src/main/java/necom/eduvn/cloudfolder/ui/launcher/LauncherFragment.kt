@@ -41,9 +41,9 @@ class LauncherFragment : Fragment() {
             if (!isLoggedIn) {
                 findNavController().navigate(R.id.action_launcher_to_auth)
             } else {
-                findNavController().navigate(R.id.action_launcher_to_dashboard)
+                findNavController().navigate(R.id.action_launcher_to_home)
             }
-        }, 250)
+        }, 700)
     }
 
     override fun onDestroyView() {

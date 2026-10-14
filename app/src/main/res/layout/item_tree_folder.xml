@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Một nút trên cây thư mục: thụt lề theo cấp (paddingStart đặt trong code), nút mở/đóng, icon, tên, dấu chọn. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="52dp"
+    android:background="@drawable/bg_tree_row"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingEnd="20dp">
+
+    <ImageView
+        android:id="@+id/imgExpand"
+        android:layout_width="40dp"
+        android:layout_height="52dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="Mở rộng"
+        android:scaleType="center"
+        android:src="@drawable/ic_chevron_right"
+        app:tint="@color/cf_text2" />
+
+    <ImageView
+        android:id="@+id/imgFolder"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:contentDescription="@null"
+        android:src="@drawable/ic_folder"
+        app:tint="@color/selector_tree_text" />
+
+    <TextView
+        android:id="@+id/tvName"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textAppearance="?attr/textAppearanceBodyLarge"
+        android:textColor="@color/selector_tree_text" />
+
+    <ImageView
+        android:id="@+id/imgCheck"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:contentDescription="@null"
+        android:src="@drawable/ic_check_plain"
+        android:visibility="gone"
+        app:tint="@color/cf_accent_text" />
+</LinearLayout>

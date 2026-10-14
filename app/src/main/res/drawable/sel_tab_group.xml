@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icon tab dưới: viền khi thường, đặc khi đang chọn. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/ic_group_filled" android:state_checked="true" />
+    <item android:drawable="@drawable/ic_group" />
+</selector>

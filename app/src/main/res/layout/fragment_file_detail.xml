@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chi tiết tệp: ảnh xem trước, tên, loại · dung lượng, khối "Mô tả bởi AI", bảng thông tin,
+     hàng nút dưới (Tải xuống · Chia sẻ · Hỏi AI · Thêm). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/cf_bg"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="4dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnBack"
+            style="@style/Widget.CF.IconButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="Quay lại"
+            app:icon="@drawable/ic_back" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnOpen"
+            style="@style/Widget.CF.IconButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="Mở bằng ứng dụng khác"
+            app:icon="@drawable/ic_open_in_full" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnMore"
+            style="@style/Widget.CF.IconButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="Thao tác"
+            app:icon="@drawable/ic_more" />
+    </LinearLayout>
+
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:id="@+id/content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingBottom="16dp"
+            android:visibility="invisible">
+
+            <FrameLayout
+                android:id="@+id/preview"
+                android:layout_width="match_parent"
+                android:layout_height="280dp"
+                android:layout_marginHorizontal="20dp"
+                android:foreground="?attr/selectableItemBackground">
+
+                <TextView
+                    android:id="@+id/tvType"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/bg_corner4"
+                    android:gravity="bottom|start"
+                    android:padding="20dp"
+                    android:textAppearance="@style/TextAppearance.CF.Badge"
+                    android:textColor="@color/type_on"
+                    android:textSize="28sp" />
+
+                <ImageView
+                    android:id="@+id/imgPlay"
+                    android:layout_width="64dp"
+                    android:layout_height="64dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_play_circle"
+                    android:visibility="gone"
+                    app:tint="@color/type_video_on" />
+
+                <com.google.android.material.imageview.ShapeableImageView
+                    android:id="@+id/imgPreview"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="Ảnh xem trước"
+                    android:scaleType="centerCrop"
+                    android:visibility="gone"
+                    app:shapeAppearanceOverlay="@style/ShapeAppearance.CF.Corner4" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/tvName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="20dp"
+                android:textAppearance="?attr/textAppearanceHeadlineSmall" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tvKind"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="?attr/textAppearanceBodySmall"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/tvTag"
+                    style="@style/Widget.CF.Tag"
+                    android:layout_marginStart="8dp"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <!-- Mô tả do AI viết khi tải ảnh lên (cũng dùng để tìm kiếm) -->
+            <LinearLayout
+                android:id="@+id/aiBlock"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="20dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/TextAppearance.CF.Overline"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:drawablePadding="6dp"
+                    android:gravity="center_vertical"
+                    android:text="Mô tả bởi AI"
+                    android:textColor="@color/cf_ai_text"
+                    app:drawableStartCompat="@drawable/ic_ai_small"
+                    app:drawableTint="@color/cf_ai_text" />
+
+                <TextView
+                    android:id="@+id/tvAiDescription"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:textAppearance="@style/TextAppearance.CF.AiQuote"
+                    android:textIsSelectable="true" />
+            </LinearLayout>
+
+            <!-- Bảng thông tin: nhãn bên trái, giá trị bên phải -->
+            <TableLayout
+                android:id="@+id/infoTable"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="20dp"
+                android:shrinkColumns="1"
+                android:stretchColumns="1" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <!-- Hàng nút thao tác -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="72dp"
+        android:orientation="horizontal"
+        android:paddingHorizontal="8dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnDownload"
+            style="@style/Widget.CF.BatchAction"
+            android:text="Tải xuống"
+            app:icon="@drawable/ic_download" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnShare"
+            style="@style/Widget.CF.BatchAction"
+            android:text="Chia sẻ"
+            app:icon="@drawable/ic_person_add" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnAskAi"
+            style="@style/Widget.CF.BatchAction"
+            android:text="Hỏi AI"
+            android:textColor="@color/cf_ai_text"
+            app:icon="@drawable/ic_chat"
+            app:iconTint="@color/cf_ai_text" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnMoreBottom"
+            style="@style/Widget.CF.BatchAction"
+            android:text="Thêm"
+            app:icon="@drawable/ic_more_horiz" />
+    </LinearLayout>
+</LinearLayout>

@@ -105,6 +105,16 @@ class ShareRepository @Inject constructor(
         Unit
     }
 
+    // Những gì mình đã chia sẻ cho người khác (tab Chia sẻ › "Tôi đã chia sẻ"), mới nhất trước.
+    fun observeSharedByMe(): Flow<List<Share>> = flow {
+        val uid = requireUid()
+        emitAll(
+            snapshots(firestore.collection("shares").whereEqualTo("ownerId", uid)) { snapshot ->
+                snapshot.toObjects(Share::class.java).sortedByDescending { it.createdAt }
+            }
+        )
+    }
+
     private suspend fun findUser(email: String): UserProfile {
         val normalized = email.trim().lowercase()
         if (normalized.isEmpty()) throw RepositoryException("Vui lòng nhập email người nhận.")

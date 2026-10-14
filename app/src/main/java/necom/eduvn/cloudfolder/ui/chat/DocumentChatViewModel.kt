@@ -23,6 +23,10 @@ data class ChatMessage(
 
 data class DocumentChatUiState(
     val fileName: String = "",
+    val mimeType: String = "",
+    // Bản tóm tắt AI ở đầu cuộc trò chuyện (null = chưa có; mở từ "Tóm tắt bằng AI" thì tự tạo).
+    val summary: String? = null,
+    val isSummarizing: Boolean = false,
     val messages: List<ChatMessage> = emptyList(),
     // Đang tải và đọc tài liệu, chưa hỏi được.
     val isPreparing: Boolean = true,
@@ -42,6 +46,7 @@ class DocumentChatViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val fileId: String = savedStateHandle.get<String>("fileId").orEmpty()
+    private val autoSummary: Boolean = savedStateHandle.get<Boolean>("autoSummary") ?: false
 
     private val _uiState = MutableStateFlow(DocumentChatUiState(fileName = savedStateHandle.get<String>("fileName").orEmpty()))
     val uiState: StateFlow<DocumentChatUiState> = _uiState.asStateFlow()
@@ -60,15 +65,28 @@ class DocumentChatViewModel @Inject constructor(
                 return@launch fail(it.localizedMessage ?: "Không đọc được nội dung tài liệu")
             }
             chat = gemini.startDocumentChat(file.name, source)
+            val cached = file.summary.takeIf { it.isNotBlank() }
             _uiState.update {
                 it.copy(
+                    mimeType = file.mimeType,
+                    summary = cached,
                     isPreparing = false,
                     canAsk = true,
-                    messages = it.messages + message(
-                        fromUser = false,
-                        text = "Mình đã đọc \"${file.name}\". Bạn muốn hỏi gì về tài liệu này?"
-                    )
+                    isSummarizing = cached == null && autoSummary
                 )
+            }
+            // Mở từ "Tóm tắt bằng AI" mà chưa có bản tóm tắt: tạo mới rồi lưu lại để lần sau không gọi AI nữa.
+            if (cached == null && autoSummary) {
+                gemini.summarize(source)
+                    .onSuccess { summary ->
+                        _uiState.update { it.copy(summary = summary, isSummarizing = false) }
+                        repo.updateFileSummary(file.id, summary)
+                    }
+                    .onFailure { e ->
+                        _uiState.update {
+                            it.copy(isSummarizing = false, messages = it.messages + message(false, "Không tóm tắt được: ${e.localizedMessage}", isError = true))
+                        }
+                    }
             }
         }
     }

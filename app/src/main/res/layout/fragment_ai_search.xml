@@ -1,174 +1,180 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Trợ lý AI: ô hỏi bằng câu tự nhiên trong thẻ nổi bật, chip gợi ý câu hỏi mẫu, rồi danh sách kết quả. -->
-<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Tìm kiếm + Trợ lý AI: một ô cho mọi kiểu tìm; chip gợi ý; "AI hiểu là" (chip bỏ được); kết quả kèm lý do khớp. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/colorSurface">
+    android:background="@color/cf_bg"
+    android:orientation="vertical">
 
-    <com.google.android.material.appbar.AppBarLayout
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?attr/colorSurface"
-        app:liftOnScroll="true"
-        app:liftOnScrollTargetViewId="@id/recyclerResults">
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="4dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="8dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnBack"
+            style="@style/Widget.CF.IconButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="Quay lại"
+            app:icon="@drawable/ic_back" />
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/queryLayout"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_weight="1"
+            app:endIconMode="clear_text"
+            app:hintEnabled="false">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/edtQuery"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Tìm tệp, chữ trong ảnh, hỏi AI…"
+                android:imeOptions="actionSearch"
+                android:inputType="text" />
+        </com.google.android.material.textfield.TextInputLayout>
+    </LinearLayout>
+
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
 
         <LinearLayout
-            android:id="@+id/headerLayout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingHorizontal="8dp"
-            android:paddingBottom="8dp">
+            android:paddingBottom="20dp">
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:minHeight="72dp"
-                android:orientation="horizontal">
-
-                <ImageButton
-                    android:id="@+id/btnBack"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Quay lại"
-                    android:src="@drawable/ic_back"
-                    app:tint="?attr/colorOnSurface" />
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
-                    android:text="@string/ai_assistant"
-                    android:textAppearance="?attr/textAppearanceTitleLarge"
-                    android:textColor="?attr/colorOnSurface" />
-            </LinearLayout>
-
-            <!-- Thẻ hỏi AI -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginHorizontal="8dp"
-                android:background="@drawable/bg_rounded_20"
-                android:backgroundTint="?attr/colorPrimaryContainer"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:drawablePadding="8dp"
-                    android:gravity="center_vertical"
-                    android:text="Tìm file bằng câu nói tự nhiên"
-                    android:textAppearance="?attr/textAppearanceTitleMedium"
-                    android:textColor="?attr/colorOnPrimaryContainer"
-                    app:drawableStartCompat="@drawable/ic_ai"
-                    app:drawableTint="?attr/colorOnPrimaryContainer" />
-
-                <com.google.android.material.textfield.TextInputLayout
-                    android:id="@+id/queryLayout"
-                    style="@style/Widget.CloudFolder.SearchField"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    app:boxBackgroundColor="?attr/colorSurface"
-                    app:endIconMode="clear_text">
-
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/edtQuery"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:hint="Ví dụ: ảnh có con mèo tuần này"
-                        android:imeOptions="actionSearch"
-                        android:inputType="text"
-                        android:minHeight="52dp"
-                        android:paddingTop="0dp"
-                        android:paddingBottom="0dp" />
-                </com.google.android.material.textfield.TextInputLayout>
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnAsk"
-                    style="@style/Widget.CloudFolder.Button.Large"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:text="@string/ai_search_button"
-                    app:icon="@drawable/ic_ai"
-                    app:iconGravity="textStart" />
-            </LinearLayout>
-
-            <!-- Câu hỏi mẫu: chạm để hỏi ngay -->
+            <!-- Gợi ý câu hỏi -->
             <HorizontalScrollView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
                 android:clipToPadding="false"
-                android:paddingHorizontal="8dp"
+                android:paddingHorizontal="20dp"
                 android:scrollbars="none">
 
                 <com.google.android.material.chip.ChipGroup
                     android:id="@+id/chipSuggestions"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    app:chipSpacingHorizontal="8dp"
                     app:singleLine="true">
 
                     <com.google.android.material.chip.Chip
-                        style="@style/Widget.Material3.Chip.Suggestion"
+                        android:id="@+id/chipAskAi"
+                        style="@style/Widget.CF.Chip.Ai"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Ảnh chụp tuần này" />
+                        android:text="Hỏi AI"
+                        app:chipIcon="@drawable/ic_ai" />
 
                     <com.google.android.material.chip.Chip
-                        style="@style/Widget.Material3.Chip.Suggestion"
+                        style="@style/Widget.CF.Chip.Assist"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Tài liệu PDF" />
+                        android:text="ảnh bãi biển tuần này" />
 
                     <com.google.android.material.chip.Chip
-                        style="@style/Widget.Material3.Chip.Suggestion"
+                        style="@style/Widget.CF.Chip.Assist"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Hợp đồng thuê nhà" />
+                        android:text="hợp đồng thuê nhà" />
 
                     <com.google.android.material.chip.Chip
-                        style="@style/Widget.Material3.Chip.Suggestion"
+                        style="@style/Widget.CF.Chip.Assist"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Ảnh có bãi biển" />
+                        android:text="tài liệu PDF" />
+
+                    <com.google.android.material.chip.Chip
+                        style="@style/Widget.CF.Chip.Assist"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="ảnh có chữ" />
                 </com.google.android.material.chip.ChipGroup>
             </HorizontalScrollView>
 
-            <TextView
-                android:id="@+id/tvStatus"
+            <!-- AI hiểu câu hỏi thành các điều kiện -->
+            <LinearLayout
+                android:id="@+id/aiSection"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:paddingHorizontal="12dp"
-                android:paddingTop="12dp"
-                android:text="@string/ai_search_empty"
-                android:textAppearance="?attr/textAppearanceLabelLarge"
-                android:textColor="?attr/colorOnSurfaceVariant" />
+                android:orientation="vertical"
+                android:paddingHorizontal="20dp"
+                android:paddingTop="20dp"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/TextAppearance.CF.Overline"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:drawablePadding="6dp"
+                    android:gravity="center_vertical"
+                    android:text="AI hiểu là"
+                    android:textColor="@color/cf_ai_text"
+                    app:drawableStartCompat="@drawable/ic_ai_small"
+                    app:drawableTint="@color/cf_ai_text" />
+
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/chipConditions"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    app:chipSpacingHorizontal="8dp" />
+            </LinearLayout>
 
             <com.google.android.material.progressindicator.LinearProgressIndicator
-                android:id="@+id/progressBar"
+                android:id="@+id/progressAi"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="12dp"
-                android:layout_marginTop="8dp"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="16dp"
                 android:indeterminate="true"
                 android:visibility="gone"
-                app:trackCornerRadius="4dp" />
-        </LinearLayout>
-    </com.google.android.material.appbar.AppBarLayout>
+                app:indicatorColor="@color/cf_ai" />
 
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/recyclerResults"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:clipToPadding="false"
-        android:paddingTop="4dp"
-        android:paddingBottom="24dp"
-        app:layout_behavior="@string/appbar_scrolling_view_behavior" />
-</androidx.coordinatorlayout.widget.CoordinatorLayout>
+            <TextView
+                android:id="@+id/tvStatus"
+                style="@style/TextAppearance.CF.Overline"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="20dp"
+                android:layout_marginBottom="6dp" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/recyclerResults"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:nestedScrollingEnabled="false" />
+
+            <!-- Mẹo tìm không dấu -->
+            <TextView
+                android:id="@+id/tvTip"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="24dp"
+                android:background="@drawable/bg_corner4"
+                android:backgroundTint="@color/cf_surface2"
+                android:drawablePadding="10dp"
+                android:padding="14dp"
+                android:text="Gõ không dấu cũng được: “mat troi” sẽ tìm ra “mặt trời”. Bấm tìm trên bàn phím để hỏi AI bằng câu tự nhiên."
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="@color/cf_text2"
+                android:textSize="14sp"
+                app:drawableStartCompat="@drawable/ic_spellcheck"
+                app:drawableTint="@color/cf_text2" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

@@ -59,6 +59,15 @@ class UploadScheduler @Inject constructor(
         workManager.enqueue(request)
     }
 
+    // Mọi upload của app (trang chủ, bảng "Thêm mới" hiển thị hàng đợi chung).
+    fun observeAllUploads(): Flow<List<UploadInfo>> =
+        workManager.getWorkInfosByTagFlow(TAG_UPLOAD).map { infos -> infos.mapNotNull { it.toUploadInfo() } }
+
+    // Hủy một upload đang chờ hoặc đang chạy (nút ✕ trong hàng đợi).
+    fun cancel(id: UUID) {
+        workManager.cancelWorkById(id)
+    }
+
     // Upload (đang chờ, đang chạy và đã xong) của một thư mục; "" = thư mục gốc.
     fun observeUploads(folderId: String): Flow<List<UploadInfo>> =
         workManager.getWorkInfosByTagFlow(folderTag(folderId)).map { infos ->

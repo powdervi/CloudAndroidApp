@@ -1,25 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Một dòng file: ảnh/video hiện thumbnail bo góc, loại khác hiện icon trên ô màu theo loại file
-     (FileVisuals.bindFileIcon). Cấu trúc giống item_folder. -->
+<!-- Dòng tệp (chế độ danh sách): [ô chọn] ô loại tệp/thumbnail 40dp · tên + dòng phụ [nhãn] · [khôi phục] ⋮
+     Nền bg_list_item tô surfaceVariant khi đang được chọn (isActivated). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginHorizontal="8dp"
-    android:layout_marginVertical="2dp"
     android:background="@drawable/bg_list_item"
     android:clickable="true"
     android:focusable="true"
     android:gravity="center_vertical"
-    android:minHeight="72dp"
+    android:minHeight="64dp"
     android:orientation="horizontal"
-    android:paddingVertical="10dp"
-    android:paddingStart="12dp"
-    android:paddingEnd="4dp">
+    android:paddingVertical="4dp"
+    android:paddingStart="20dp"
+    android:paddingEnd="8dp">
+
+    <ImageView
+        android:id="@+id/imgCheck"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:layout_marginEnd="16dp"
+        android:contentDescription="@null"
+        android:src="@drawable/ic_check_box_blank"
+        android:visibility="gone"
+        app:tint="@color/cf_text2" />
 
     <FrameLayout
-        android:layout_width="48dp"
-        android:layout_height="48dp">
+        android:layout_width="40dp"
+        android:layout_height="40dp">
+
+        <TextView
+            android:id="@+id/tvType"
+            style="@style/Widget.CF.TypeTile" />
 
         <com.google.android.material.imageview.ShapeableImageView
             android:id="@+id/imgThumbnail"
@@ -28,29 +40,7 @@
             android:contentDescription="@null"
             android:scaleType="centerCrop"
             android:visibility="gone"
-            app:shapeAppearanceOverlay="@style/ShapeAppearance.CloudFolder.Thumbnail" />
-
-        <ImageView
-            android:id="@+id/layoutIcon"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@drawable/bg_icon_tile"
-            android:contentDescription="@null"
-            android:padding="12dp"
-            android:src="@drawable/ic_file_other" />
-
-        <!-- Dấu tích khi dòng đang được chọn (chế độ chọn nhiều) -->
-        <ImageView
-            android:id="@+id/imgSelected"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@drawable/bg_icon_tile"
-            android:backgroundTint="?attr/colorPrimary"
-            android:contentDescription="@null"
-            android:padding="12dp"
-            android:src="@drawable/ic_check"
-            android:visibility="gone"
-            app:tint="?attr/colorOnPrimary" />
+            app:shapeAppearanceOverlay="@style/ShapeAppearance.CF.Corner4" />
     </FrameLayout>
 
     <LinearLayout
@@ -66,39 +56,46 @@
             android:layout_height="wrap_content"
             android:ellipsize="middle"
             android:maxLines="1"
-            android:textAppearance="?attr/textAppearanceTitleMedium"
-            android:textColor="?attr/colorOnSurface" />
+            android:textAppearance="?attr/textAppearanceBodyLarge" />
 
-        <TextView
-            android:id="@+id/tvMeta"
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textAppearance="?attr/textAppearanceBodySmall"
-            android:textColor="?attr/colorOnSurfaceVariant" />
+            android:layout_marginTop="3dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tvMeta"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textAppearance="?attr/textAppearanceBodySmall" />
+
+            <TextView
+                android:id="@+id/tvTag"
+                style="@style/Widget.CF.Tag"
+                android:layout_marginStart="8dp"
+                android:visibility="gone" />
+        </LinearLayout>
     </LinearLayout>
 
-    <!-- Số ngày còn lại trước khi bị xóa vĩnh viễn (chỉ dùng ở màn Thùng rác) -->
-    <TextView
-        android:id="@+id/tvDaysLeft"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
-        android:background="@drawable/bg_rounded_16"
-        android:paddingHorizontal="10dp"
-        android:paddingVertical="4dp"
-        android:textAppearance="?attr/textAppearanceLabelMedium"
-        android:visibility="gone" />
-
-    <ImageButton
-        android:id="@+id/btnMenu"
+    <!-- Chỉ dùng ở Thùng rác -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnRestore"
+        style="@style/Widget.CF.IconButton"
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:contentDescription="@string/edit_file"
-        android:src="@drawable/ic_more"
-        app:tint="?attr/colorOnSurfaceVariant" />
+        android:contentDescription="Khôi phục"
+        android:visibility="gone"
+        app:icon="@drawable/ic_restore" />
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnMenu"
+        style="@style/Widget.CF.IconButton"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:contentDescription="Thao tác"
+        app:icon="@drawable/ic_more" />
 </LinearLayout>

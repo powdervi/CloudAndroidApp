@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Thẻ ở chế độ sáng có bóng 1dp; chế độ tối thay bóng bằng viền 1dp (values-night). -->
+    <dimen name="cf_card_elevation">1dp</dimen>
+    <dimen name="cf_card_stroke">0dp</dimen>
+    <dimen name="cf_screen_margin">20dp</dimen>
+    <dimen name="cf_selected_stroke">3dp</dimen>
+    <dimen name="cf_title_inset">16dp</dimen>
+    <dimen name="cf_grid_side">14dp</dimen>
+</resources>

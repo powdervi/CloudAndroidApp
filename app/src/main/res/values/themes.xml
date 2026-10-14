@@ -1,68 +1,88 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Theme Material 3 (Material You). Màu lấy từ colors.xml (sáng) / values-night/colors.xml (tối);
-         trên Android 12+ CloudFolderApp bật màu động theo hình nền (DynamicColors). -->
+    <!-- Giao diện "Trang nhất": phân cấp bằng cỡ chữ và khoảng trắng thay cho khung viền, góc vuông 4dp,
+         một họ chữ serif. Màu lấy từ colors.xml (sáng) / values-night/colors.xml (tối).
+         Không dùng màu động (DynamicColors) vì bảng màu là một phần nhận diện của thiết kế. -->
     <style name="Base.Theme.CloudFolder" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/md_primary</item>
-        <item name="colorOnPrimary">@color/md_on_primary</item>
-        <item name="colorPrimaryContainer">@color/md_primary_container</item>
-        <item name="colorOnPrimaryContainer">@color/md_on_primary_container</item>
-        <item name="colorSecondary">@color/md_secondary</item>
-        <item name="colorOnSecondary">@color/md_on_secondary</item>
-        <item name="colorSecondaryContainer">@color/md_secondary_container</item>
-        <item name="colorOnSecondaryContainer">@color/md_on_secondary_container</item>
-        <item name="colorTertiary">@color/md_tertiary</item>
-        <item name="colorOnTertiary">@color/md_on_tertiary</item>
-        <item name="colorTertiaryContainer">@color/md_tertiary_container</item>
-        <item name="colorOnTertiaryContainer">@color/md_on_tertiary_container</item>
-        <item name="colorError">@color/md_error</item>
-        <item name="colorOnError">@color/md_on_error</item>
-        <item name="colorErrorContainer">@color/md_error_container</item>
-        <item name="colorOnErrorContainer">@color/md_on_error_container</item>
-        <item name="android:colorBackground">@color/md_surface</item>
-        <item name="colorOnBackground">@color/md_on_surface</item>
-        <item name="colorSurface">@color/md_surface</item>
-        <item name="colorOnSurface">@color/md_on_surface</item>
-        <item name="colorSurfaceVariant">@color/md_surface_variant</item>
-        <item name="colorOnSurfaceVariant">@color/md_on_surface_variant</item>
-        <item name="colorOutline">@color/md_outline</item>
-        <item name="colorOutlineVariant">@color/md_outline_variant</item>
-        <item name="colorSurfaceContainerLowest">@color/md_surface_container_lowest</item>
-        <item name="colorSurfaceContainerLow">@color/md_surface_container_low</item>
-        <item name="colorSurfaceContainer">@color/md_surface_container</item>
-        <item name="colorSurfaceContainerHigh">@color/md_surface_container_high</item>
-        <item name="colorSurfaceContainerHighest">@color/md_surface_container_highest</item>
-        <item name="colorSurfaceDim">@color/md_surface_dim</item>
-        <item name="colorSurfaceBright">@color/md_surface_bright</item>
-        <item name="colorSurfaceInverse">@color/md_inverse_surface</item>
-        <item name="colorOnSurfaceInverse">@color/md_inverse_on_surface</item>
-        <item name="colorPrimaryInverse">@color/md_inverse_primary</item>
+        <item name="colorPrimary">@color/cf_accent</item>
+        <item name="colorOnPrimary">@color/cf_on_accent</item>
+        <item name="colorPrimaryContainer">@color/cf_accent_fill</item>
+        <item name="colorOnPrimaryContainer">@color/cf_accent_text</item>
+        <item name="colorSecondary">@color/cf_ai</item>
+        <item name="colorOnSecondary">@color/cf_on_accent</item>
+        <item name="colorSecondaryContainer">@color/cf_ai_fill</item>
+        <item name="colorOnSecondaryContainer">@color/cf_ai_text</item>
+        <item name="colorTertiary">@color/cf_ai</item>
+        <item name="colorTertiaryContainer">@color/cf_ai_fill</item>
+        <item name="colorOnTertiaryContainer">@color/cf_ai_text</item>
+        <item name="colorError">@color/cf_error</item>
+        <item name="colorOnError">@color/cf_on_error</item>
+        <item name="android:colorBackground">@color/cf_bg</item>
+        <item name="colorOnBackground">@color/cf_text</item>
+        <item name="colorSurface">@color/cf_bg</item>
+        <item name="colorOnSurface">@color/cf_text</item>
+        <item name="colorSurfaceVariant">@color/cf_surface2</item>
+        <item name="colorOnSurfaceVariant">@color/cf_text2</item>
+        <item name="colorOutline">@color/cf_line</item>
+        <item name="colorOutlineVariant">@color/cf_surface3</item>
+        <item name="colorSurfaceContainerLowest">@color/cf_surface</item>
+        <item name="colorSurfaceContainerLow">@color/cf_surface</item>
+        <item name="colorSurfaceContainer">@color/cf_surface</item>
+        <item name="colorSurfaceContainerHigh">@color/cf_surface</item>
+        <item name="colorSurfaceContainerHighest">@color/cf_surface2</item>
+        <item name="colorSurfaceInverse">@color/cf_snackbar_bg</item>
+        <item name="colorOnSurfaceInverse">@color/cf_snackbar_text</item>
+        <item name="colorPrimaryInverse">@color/cf_snackbar_action</item>
+        <item name="colorControlNormal">@color/cf_text</item>
+        <item name="colorControlHighlight">#1F808080</item>
+        <item name="android:textColorPrimary">@color/cf_text</item>
+        <item name="android:textColorSecondary">@color/cf_text2</item>
 
-        <!-- Kiểu chữ: thang chữ Material 3 với font Be Vietnam Pro -->
-        <item name="fontFamily">@font/be_vietnam_pro</item>
-        <item name="android:fontFamily">@font/be_vietnam_pro</item>
-        <item name="textAppearanceDisplayLarge">@style/TextAppearance.CloudFolder.DisplayLarge</item>
-        <item name="textAppearanceDisplayMedium">@style/TextAppearance.CloudFolder.DisplayMedium</item>
-        <item name="textAppearanceDisplaySmall">@style/TextAppearance.CloudFolder.DisplaySmall</item>
-        <item name="textAppearanceHeadlineLarge">@style/TextAppearance.CloudFolder.HeadlineLarge</item>
-        <item name="textAppearanceHeadlineMedium">@style/TextAppearance.CloudFolder.HeadlineMedium</item>
-        <item name="textAppearanceHeadlineSmall">@style/TextAppearance.CloudFolder.HeadlineSmall</item>
-        <item name="textAppearanceTitleLarge">@style/TextAppearance.CloudFolder.TitleLarge</item>
-        <item name="textAppearanceTitleMedium">@style/TextAppearance.CloudFolder.TitleMedium</item>
-        <item name="textAppearanceTitleSmall">@style/TextAppearance.CloudFolder.TitleSmall</item>
-        <item name="textAppearanceBodyLarge">@style/TextAppearance.CloudFolder.BodyLarge</item>
-        <item name="textAppearanceBodyMedium">@style/TextAppearance.CloudFolder.BodyMedium</item>
-        <item name="textAppearanceBodySmall">@style/TextAppearance.CloudFolder.BodySmall</item>
-        <item name="textAppearanceLabelLarge">@style/TextAppearance.CloudFolder.LabelLarge</item>
-        <item name="textAppearanceLabelMedium">@style/TextAppearance.CloudFolder.LabelMedium</item>
-        <item name="textAppearanceLabelSmall">@style/TextAppearance.CloudFolder.LabelSmall</item>
+        <!-- Kiểu chữ: Source Serif 4, cỡ theo design spec (sp) -->
+        <item name="fontFamily">@font/source_serif</item>
+        <item name="android:fontFamily">@font/source_serif</item>
+        <item name="textAppearanceDisplayLarge">@style/TextAppearance.CF.DisplayLarge</item>
+        <item name="textAppearanceDisplayMedium">@style/TextAppearance.CF.DisplayLarge</item>
+        <item name="textAppearanceDisplaySmall">@style/TextAppearance.CF.HeadlineLarge</item>
+        <item name="textAppearanceHeadlineLarge">@style/TextAppearance.CF.HeadlineLarge</item>
+        <item name="textAppearanceHeadlineMedium">@style/TextAppearance.CF.HeadlineMedium</item>
+        <item name="textAppearanceHeadlineSmall">@style/TextAppearance.CF.HeadlineSmall</item>
+        <item name="textAppearanceTitleLarge">@style/TextAppearance.CF.TitleLarge</item>
+        <item name="textAppearanceTitleMedium">@style/TextAppearance.CF.TitleMedium</item>
+        <item name="textAppearanceTitleSmall">@style/TextAppearance.CF.TitleSmall</item>
+        <item name="textAppearanceBodyLarge">@style/TextAppearance.CF.BodyLarge</item>
+        <item name="textAppearanceBodyMedium">@style/TextAppearance.CF.BodyMedium</item>
+        <item name="textAppearanceBodySmall">@style/TextAppearance.CF.BodySmall</item>
+        <item name="textAppearanceLabelLarge">@style/TextAppearance.CF.LabelLarge</item>
+        <item name="textAppearanceLabelMedium">@style/TextAppearance.CF.LabelMedium</item>
+        <item name="textAppearanceLabelSmall">@style/TextAppearance.CF.Badge</item>
+
+        <!-- Hình khối: hầu hết là 4dp; FAB/dialog 8dp; góc trên bottom sheet 16dp -->
+        <item name="shapeAppearanceCornerExtraSmall">@style/ShapeAppearance.CF.Corner2</item>
+        <item name="shapeAppearanceCornerSmall">@style/ShapeAppearance.CF.Corner4</item>
+        <item name="shapeAppearanceCornerMedium">@style/ShapeAppearance.CF.Corner4</item>
+        <item name="shapeAppearanceCornerLarge">@style/ShapeAppearance.CF.Corner8</item>
+        <item name="shapeAppearanceCornerExtraLarge">@style/ShapeAppearance.CF.Corner16</item>
 
         <!-- Kiểu mặc định cho các component -->
-        <item name="textInputStyle">@style/Widget.CloudFolder.TextInputLayout</item>
-        <item name="materialCardViewStyle">@style/Widget.CloudFolder.Card</item>
-        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.CloudFolder.BottomSheetDialog</item>
-        <item name="materialAlertDialogTheme">@style/ThemeOverlay.CloudFolder.AlertDialog</item>
-        <item name="popupMenuStyle">@style/Widget.Material3.PopupMenu</item>
+        <item name="materialButtonStyle">@style/Widget.CF.Button</item>
+        <item name="materialButtonOutlinedStyle">@style/Widget.CF.Button.Outlined</item>
+        <item name="borderlessButtonStyle">@style/Widget.CF.Button.Text</item>
+        <item name="textInputStyle">@style/Widget.CF.TextInput</item>
+        <item name="chipStyle">@style/Widget.CF.Chip</item>
+        <item name="materialCardViewStyle">@style/Widget.CF.Card</item>
+        <item name="extendedFloatingActionButtonStyle">@style/Widget.CF.ExtendedFab</item>
+        <item name="floatingActionButtonStyle">@style/Widget.CF.Fab</item>
+        <item name="linearProgressIndicatorStyle">@style/Widget.CF.LinearProgress</item>
+        <item name="circularProgressIndicatorStyle">@style/Widget.CF.CircularProgress</item>
+        <item name="bottomNavigationStyle">@style/Widget.CF.BottomNav</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.CF.BottomSheetDialog</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.CF.AlertDialog</item>
+        <item name="snackbarStyle">@style/Widget.CF.Snackbar</item>
+        <item name="snackbarTextViewStyle">@style/Widget.CF.Snackbar.Text</item>
+        <item name="snackbarButtonStyle">@style/Widget.CF.Snackbar.Button</item>
+        <item name="popupMenuStyle">@style/Widget.CF.PopupMenu</item>
+        <item name="materialDividerStyle">@style/Widget.CF.Divider</item>
 
         <item name="android:windowLightStatusBar" tools:targetApi="m">?attr/isLightTheme</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">?attr/isLightTheme</item>
@@ -70,164 +90,481 @@
 
     <style name="Theme.CloudFolder" parent="Base.Theme.CloudFolder" />
 
-    <!-- Màn hình khởi động (SplashScreen API, Android 12 trở xuống dùng thư viện core-splashscreen) -->
+    <!-- Màn hình toàn trang dạng dialog (chọn thư mục đích) -->
+    <style name="Theme.CF.FullScreenDialog" parent="Theme.CloudFolder">
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowBackground">@color/cf_bg</item>
+        <item name="android:windowAnimationStyle">@style/Animation.CF.SlideUp</item>
+    </style>
+    <style name="Animation.CF.SlideUp" parent="">
+        <item name="android:windowEnterAnimation">@anim/slide_up_in</item>
+        <item name="android:windowExitAnimation">@anim/slide_down_out</item>
+    </style>
+
+    <!-- Splash hệ thống (SplashScreen API): nền giấy, logo đám mây màu mực xanh -->
     <style name="Theme.CloudFolder.Starting" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenBackground">@color/cf_bg</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
-        <item name="windowSplashScreenAnimationDuration">600</item>
+        <item name="windowSplashScreenAnimationDuration">400</item>
         <item name="postSplashScreenTheme">@style/Theme.CloudFolder</item>
     </style>
 
-    <!-- ===== Typography ===== -->
-    <style name="TextAppearance.CloudFolder.DisplayLarge" parent="TextAppearance.Material3.DisplayLarge">
-        <item name="fontFamily">@font/be_vietnam_pro_semibold</item>
-        <item name="android:fontFamily">@font/be_vietnam_pro_semibold</item>
+    <!-- ===== Typography (design spec mục 2) ===== -->
+    <style name="TextAppearance.CF" parent="TextAppearance.Material3.BodyLarge">
+        <item name="fontFamily">@font/source_serif_regular</item>
+        <item name="android:fontFamily">@font/source_serif_regular</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textColor">@color/cf_text</item>
     </style>
-    <style name="TextAppearance.CloudFolder.DisplayMedium" parent="TextAppearance.Material3.DisplayMedium">
-        <item name="fontFamily">@font/be_vietnam_pro_semibold</item>
-        <item name="android:fontFamily">@font/be_vietnam_pro_semibold</item>
+    <style name="TextAppearance.CF.Semibold">
+        <item name="fontFamily">@font/source_serif_semibold</item>
+        <item name="android:fontFamily">@font/source_serif_semibold</item>
     </style>
-    <style name="TextAppearance.CloudFolder.DisplaySmall" parent="TextAppearance.Material3.DisplaySmall">
-        <item name="fontFamily">@font/be_vietnam_pro_semibold</item>
-        <item name="android:fontFamily">@font/be_vietnam_pro_semibold</item>
+    <style name="TextAppearance.CF.DisplayLarge" parent="TextAppearance.CF.Semibold">
+        <item name="android:textSize">46sp</item>
+        <item name="lineHeight">48sp</item>
+        <item name="android:letterSpacing">-0.01</item>
     </style>
-    <style name="TextAppearance.CloudFolder.HeadlineLarge" parent="TextAppearance.Material3.HeadlineLarge">
-        <item name="fontFamily">@font/be_vietnam_pro_semibold</item>
-        <item name="android:fontFamily">@font/be_vietnam_pro_semibold</item>
+    <style name="TextAppearance.CF.HeadlineLarge" parent="TextAppearance.CF.Semibold">
+        <item name="android:textSize">34sp</item>
+        <item name="lineHeight">40sp</item>
     </style>
-    <style name="TextAppearance.CloudFolder.HeadlineMedium" parent="TextAppearance.Material3.HeadlineMedium">
-        <item name="fontFamily">@font/be_vietnam_pro_semibold</item>
-        <item name="android:fontFamily">@font/be_vietnam_pro_semibold</item>
+    <style name="TextAppearance.CF.HeadlineMedium" parent="TextAppearance.CF.Semibold">
+        <item name="android:textSize">30sp</item>
+        <item name="lineHeight">34sp</item>
     </style>
-    <style name="TextAppearance.CloudFolder.HeadlineSmall" parent="TextAppearance.Material3.HeadlineSmall">
-        <item name="fontFamily">@font/be_vietnam_pro_semibold</item>
-        <item name="android:fontFamily">@font/be_vietnam_pro_semibold</item>
+    <style name="TextAppearance.CF.HeadlineSmall" parent="TextAppearance.CF.Semibold">
+        <item name="android:textSize">26sp</item>
+        <item name="lineHeight">32sp</item>
     </style>
-    <style name="TextAppearance.CloudFolder.TitleLarge" parent="TextAppearance.Material3.TitleLarge">
-        <item name="fontFamily">@font/be_vietnam_pro_semibold</item>
-        <item name="android:fontFamily">@font/be_vietnam_pro_semibold</item>
+    <style name="TextAppearance.CF.TitleLarge" parent="TextAppearance.CF.Semibold">
+        <item name="android:textSize">22sp</item>
+        <item name="lineHeight">28sp</item>
     </style>
-    <style name="TextAppearance.CloudFolder.TitleMedium" parent="TextAppearance.Material3.TitleMedium">
-        <item name="fontFamily">@font/be_vietnam_pro_medium</item>
-        <item name="android:fontFamily">@font/be_vietnam_pro_medium</item>
+    <style name="TextAppearance.CF.TitleMedium" parent="TextAppearance.CF.Semibold">
+        <item name="android:textSize">18sp</item>
+        <item name="lineHeight">24sp</item>
     </style>
-    <style name="TextAppearance.CloudFolder.TitleSmall" parent="TextAppearance.Material3.TitleSmall">
-        <item name="fontFamily">@font/be_vietnam_pro_medium</item>
-        <item name="android:fontFamily">@font/be_vietnam_pro_medium</item>
+    <style name="TextAppearance.CF.TitleSmall" parent="TextAppearance.CF.Semibold">
+        <item name="android:textSize">15sp</item>
+        <item name="lineHeight">20sp</item>
     </style>
-    <style name="TextAppearance.CloudFolder.BodyLarge" parent="TextAppearance.Material3.BodyLarge">
-        <item name="fontFamily">@font/be_vietnam_pro_regular</item>
-        <item name="android:fontFamily">@font/be_vietnam_pro_regular</item>
+    <style name="TextAppearance.CF.BodyLarge" parent="TextAppearance.CF">
+        <item name="android:textSize">16sp</item>
+        <item name="lineHeight">24sp</item>
     </style>
-    <style name="TextAppearance.CloudFolder.BodyMedium" parent="TextAppearance.Material3.BodyMedium">
-        <item name="fontFamily">@font/be_vietnam_pro_regular</item>
-        <item name="android:fontFamily">@font/be_vietnam_pro_regular</item>
+    <style name="TextAppearance.CF.BodyMedium" parent="TextAppearance.CF">
+        <item name="android:textSize">15sp</item>
+        <item name="lineHeight">22sp</item>
     </style>
-    <style name="TextAppearance.CloudFolder.BodySmall" parent="TextAppearance.Material3.BodySmall">
-        <item name="fontFamily">@font/be_vietnam_pro_regular</item>
-        <item name="android:fontFamily">@font/be_vietnam_pro_regular</item>
+    <style name="TextAppearance.CF.BodySmall" parent="TextAppearance.CF">
+        <item name="android:textSize">13sp</item>
+        <item name="lineHeight">18sp</item>
+        <item name="android:textColor">@color/cf_text2</item>
     </style>
-    <style name="TextAppearance.CloudFolder.LabelLarge" parent="TextAppearance.Material3.LabelLarge">
-        <item name="fontFamily">@font/be_vietnam_pro_medium</item>
-        <item name="android:fontFamily">@font/be_vietnam_pro_medium</item>
+    <style name="TextAppearance.CF.LabelLarge" parent="TextAppearance.CF.Semibold">
+        <item name="android:textSize">16sp</item>
+        <item name="lineHeight">20sp</item>
     </style>
-    <style name="TextAppearance.CloudFolder.LabelMedium" parent="TextAppearance.Material3.LabelMedium">
-        <item name="fontFamily">@font/be_vietnam_pro_medium</item>
-        <item name="android:fontFamily">@font/be_vietnam_pro_medium</item>
+    <style name="TextAppearance.CF.LabelMedium" parent="TextAppearance.CF">
+        <item name="android:textSize">12sp</item>
+        <item name="lineHeight">16sp</item>
     </style>
-    <style name="TextAppearance.CloudFolder.LabelSmall" parent="TextAppearance.Material3.LabelSmall">
-        <item name="fontFamily">@font/be_vietnam_pro_medium</item>
-        <item name="android:fontFamily">@font/be_vietnam_pro_medium</item>
+    <style name="TextAppearance.CF.LabelMedium.Active" parent="TextAppearance.CF.Semibold">
+        <item name="android:textSize">12sp</item>
+        <item name="lineHeight">16sp</item>
+    </style>
+    <!-- Nhãn in hoa giãn chữ: "GẦN ĐÂY", "THƯ MỤC"... -->
+    <style name="TextAppearance.CF.Overline" parent="TextAppearance.CF.Semibold">
+        <item name="android:textSize">12sp</item>
+        <item name="lineHeight">16sp</item>
+        <item name="android:letterSpacing">0.12</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:textColor">@color/cf_text2</item>
+    </style>
+    <!-- Chữ viết tắt loại tệp trên ô màu: PDF, MP4, XLS... -->
+    <style name="TextAppearance.CF.Badge" parent="TextAppearance.CF.Semibold">
+        <item name="android:textSize">11sp</item>
+        <item name="lineHeight">12sp</item>
+        <item name="android:letterSpacing">0.06</item>
+    </style>
+    <!-- Mô tả do AI viết, trích dẫn -->
+    <style name="TextAppearance.CF.AiQuote" parent="TextAppearance.CF">
+        <item name="fontFamily">@font/source_serif_italic</item>
+        <item name="android:fontFamily">@font/source_serif_italic</item>
+        <item name="android:textSize">20sp</item>
+        <item name="lineHeight">28sp</item>
     </style>
 
-    <!-- ===== Components ===== -->
-    <style name="Widget.CloudFolder.TextInputLayout" parent="Widget.Material3.TextInputLayout.OutlinedBox">
-        <item name="boxCornerRadiusTopStart">16dp</item>
-        <item name="boxCornerRadiusTopEnd">16dp</item>
-        <item name="boxCornerRadiusBottomStart">16dp</item>
-        <item name="boxCornerRadiusBottomEnd">16dp</item>
+    <!-- ===== Hình khối ===== -->
+    <style name="ShapeAppearance.CF.Corner2" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">2dp</item>
+    </style>
+    <style name="ShapeAppearance.CF.Corner4" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">4dp</item>
+    </style>
+    <style name="ShapeAppearance.CF.Corner8" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">8dp</item>
+    </style>
+    <style name="ShapeAppearance.CF.Corner16" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">16dp</item>
+    </style>
+    <style name="ShapeAppearance.CF.Full" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
     </style>
 
-    <!-- Ô tìm kiếm dạng viên thuốc, nền tonal, không viền (giống SearchBar của Material 3) -->
-    <style name="Widget.CloudFolder.SearchField" parent="Widget.Material3.TextInputLayout.FilledBox.Dense">
-        <item name="boxBackgroundColor">?attr/colorSurfaceContainerHigh</item>
-        <item name="boxStrokeWidth">0dp</item>
-        <item name="boxStrokeWidthFocused">0dp</item>
-        <item name="boxCornerRadiusTopStart">28dp</item>
-        <item name="boxCornerRadiusTopEnd">28dp</item>
-        <item name="boxCornerRadiusBottomStart">28dp</item>
-        <item name="boxCornerRadiusBottomEnd">28dp</item>
-        <item name="hintEnabled">false</item>
+    <!-- ===== Nút ===== -->
+    <style name="Widget.CF.Button" parent="Widget.Material3.Button">
+        <item name="android:minHeight">48dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingStart">24dp</item>
+        <item name="android:paddingEnd">24dp</item>
+        <item name="cornerRadius">4dp</item>
+        <item name="backgroundTint">@color/selector_button_primary_bg</item>
+        <item name="android:textColor">@color/cf_on_accent</item>
+        <item name="iconTint">@color/cf_on_accent</item>
+        <item name="android:textAppearance">@style/TextAppearance.CF.LabelLarge</item>
+        <item name="elevation">0dp</item>
     </style>
-
-    <!-- Nút chính cỡ lớn (đăng nhập, đăng ký...) -->
-    <style name="Widget.CloudFolder.Button.Large" parent="Widget.Material3.Button">
+    <style name="Widget.CF.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:minHeight">48dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">20dp</item>
+        <item name="cornerRadius">4dp</item>
+        <item name="strokeColor">@color/cf_line</item>
+        <item name="android:textColor">@color/cf_accent_text</item>
+        <item name="iconTint">@color/cf_accent_text</item>
+        <item name="rippleColor">#1F0088B0</item>
+        <item name="android:textAppearance">@style/TextAppearance.CF.LabelLarge</item>
+    </style>
+    <style name="Widget.CF.Button.Text" parent="Widget.Material3.Button.TextButton">
+        <item name="android:minHeight">48dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="cornerRadius">4dp</item>
+        <item name="android:textColor">@color/cf_accent_text</item>
+        <item name="iconTint">@color/cf_accent_text</item>
+        <item name="android:textAppearance">@style/TextAppearance.CF.TitleSmall</item>
+    </style>
+    <style name="Widget.CF.Button.Text.Danger">
+        <item name="android:textColor">@color/cf_error</item>
+        <item name="iconTint">@color/cf_error</item>
+    </style>
+    <!-- Ô lựa chọn lớn (bảng "Thêm mới"): icon trên, chữ dưới -->
+    <style name="Widget.CF.Button.Tile" parent="Widget.Material3.Button.TonalButton">
+        <item name="android:minHeight">96dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingStart">4dp</item>
+        <item name="android:paddingEnd">4dp</item>
+        <item name="cornerRadius">4dp</item>
+        <item name="iconGravity">top</item>
+        <item name="iconSize">32dp</item>
+        <item name="iconPadding">10dp</item>
+        <item name="backgroundTint">@color/cf_surface2</item>
+        <item name="android:textColor">@color/cf_text</item>
+        <item name="iconTint">@color/cf_text</item>
+        <item name="android:textAppearance">@style/TextAppearance.CF.TitleSmall</item>
+    </style>
+    <style name="Widget.CF.Button.Tile.Accent">
+        <item name="backgroundTint">@color/cf_accent_fill</item>
+        <item name="android:textColor">@color/cf_accent_text</item>
+        <item name="iconTint">@color/cf_accent_text</item>
+    </style>
+    <!-- Nút AI (Tóm tắt / Hỏi AI) trong menu tệp: nền hồng nhạt, chữ hồng -->
+    <style name="Widget.CF.Button.Ai" parent="Widget.Material3.Button.TonalButton">
         <item name="android:minHeight">56dp</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
-        <item name="android:textAppearance">?attr/textAppearanceTitleSmall</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="cornerRadius">4dp</item>
+        <item name="iconGravity">start</item>
+        <item name="iconPadding">10dp</item>
+        <item name="backgroundTint">@color/cf_ai_fill</item>
+        <item name="android:textColor">@color/cf_ai_text</item>
+        <item name="iconTint">@color/cf_ai_text</item>
+        <item name="android:textAppearance">@style/TextAppearance.CF.TitleSmall</item>
     </style>
-
-    <!-- Nút icon trên thanh tiêu đề -->
-    <style name="Widget.CloudFolder.IconButton" parent="Widget.Material3.Button.IconButton">
-        <item name="iconTint">?attr/colorOnSurfaceVariant</item>
+    <!-- Nút icon tròn 48dp (thanh tiêu đề, nút ⋮) -->
+    <style name="Widget.CF.IconButton" parent="Widget.Material3.Button.IconButton">
+        <item name="android:minWidth">48dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:insetLeft">0dp</item>
+        <item name="android:insetRight">0dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
         <item name="iconSize">24dp</item>
+        <item name="iconTint">@color/cf_text</item>
+        <item name="cornerRadius">24dp</item>
+    </style>
+    <style name="Widget.CF.IconButton.Muted">
+        <item name="iconTint">@color/cf_text2</item>
+    </style>
+    <!-- Nút gửi tròn trong chat -->
+    <style name="Widget.CF.IconButton.Filled">
+        <item name="backgroundTint">@color/selector_button_primary_bg</item>
+        <item name="iconTint">@color/cf_on_accent</item>
+    </style>
+    <!-- Nút chuyển lưới/danh sách: nền accent_fill khi được chọn -->
+    <style name="Widget.CF.IconButton.Toggle">
+        <item name="backgroundTint">@color/selector_toggle_bg</item>
+        <item name="iconTint">@color/selector_toggle_icon</item>
+        <item name="android:checkable">true</item>
     </style>
 
-    <style name="Widget.CloudFolder.Card" parent="Widget.Material3.CardView.Filled">
-        <item name="cardCornerRadius">24dp</item>
-        <item name="cardBackgroundColor">?attr/colorSurfaceContainerLow</item>
+    <!-- ===== Chip ===== -->
+    <style name="Widget.CF.Chip" parent="Widget.Material3.Chip.Filter">
+        <item name="chipCornerRadius">4dp</item>
+        <item name="chipMinHeight">32dp</item>
+        <item name="chipStrokeColor">@color/selector_chip_stroke</item>
+        <item name="chipStrokeWidth">1dp</item>
+        <item name="chipBackgroundColor">@color/selector_chip_bg</item>
+        <item name="android:textColor">@color/selector_chip_text</item>
+        <item name="chipIconTint">@color/selector_chip_text</item>
+        <item name="closeIconTint">@color/selector_chip_text</item>
+        <item name="checkedIconVisible">false</item>
+        <item name="android:textAppearance">@style/TextAppearance.CF.BodyMedium</item>
+        <item name="ensureMinTouchTargetSize">true</item>
+    </style>
+    <style name="Widget.CF.Chip.Assist" parent="Widget.Material3.Chip.Assist">
+        <item name="chipCornerRadius">4dp</item>
+        <item name="chipMinHeight">32dp</item>
+        <item name="chipStrokeColor">@color/cf_line</item>
+        <item name="chipStrokeWidth">1dp</item>
+        <item name="chipBackgroundColor">@android:color/transparent</item>
+        <item name="android:textColor">@color/cf_text</item>
+        <item name="chipIconTint">@color/cf_text</item>
+        <item name="android:textAppearance">@style/TextAppearance.CF.BodyMedium</item>
+    </style>
+    <style name="Widget.CF.Chip.Ai" parent="Widget.CF.Chip.Assist">
+        <item name="chipStrokeWidth">0dp</item>
+        <item name="chipBackgroundColor">@color/cf_ai_fill</item>
+        <item name="android:textColor">@color/cf_ai_text</item>
+        <item name="chipIconTint">@color/cf_ai_text</item>
+    </style>
+    <!-- Chip "AI hiểu là": đã chọn sẵn, có nút ✕ để bỏ điều kiện -->
+    <style name="Widget.CF.Chip.Input" parent="Widget.Material3.Chip.Input">
+        <item name="chipCornerRadius">4dp</item>
+        <item name="chipMinHeight">32dp</item>
+        <item name="chipStrokeWidth">0dp</item>
+        <item name="chipBackgroundColor">@color/cf_accent_fill</item>
+        <item name="android:textColor">@color/cf_accent_text</item>
+        <item name="closeIconTint">@color/cf_accent_text</item>
+        <item name="android:textAppearance">@style/TextAppearance.CF.TitleSmall</item>
     </style>
 
-    <style name="Widget.CloudFolder.Card.Outlined" parent="Widget.Material3.CardView.Outlined">
-        <item name="cardCornerRadius">24dp</item>
-        <item name="strokeColor">?attr/colorOutlineVariant</item>
+    <!-- ===== Ô nhập ===== -->
+    <style name="Widget.CF.TextInput" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxCornerRadiusTopStart">4dp</item>
+        <item name="boxCornerRadiusTopEnd">4dp</item>
+        <item name="boxCornerRadiusBottomStart">4dp</item>
+        <item name="boxCornerRadiusBottomEnd">4dp</item>
+        <item name="boxStrokeColor">@color/selector_input_stroke</item>
+        <item name="hintTextColor">@color/cf_accent_text</item>
+        <item name="startIconTint">@color/cf_text2</item>
+        <item name="endIconTint">@color/cf_text2</item>
+        <item name="android:textColorHint">@color/cf_text2</item>
+    </style>
+    <!-- Ô tìm kiếm nền xám, không viền (trang chủ, chat) -->
+    <style name="Widget.CF.TextInput.Filled" parent="Widget.Material3.TextInputLayout.FilledBox.Dense">
+        <item name="boxBackgroundColor">@color/cf_surface2</item>
+        <item name="boxStrokeWidth">0dp</item>
+        <item name="boxStrokeWidthFocused">0dp</item>
+        <item name="boxCornerRadiusTopStart">26dp</item>
+        <item name="boxCornerRadiusTopEnd">26dp</item>
+        <item name="boxCornerRadiusBottomStart">26dp</item>
+        <item name="boxCornerRadiusBottomEnd">26dp</item>
+        <item name="hintEnabled">false</item>
+        <item name="android:textColorHint">@color/cf_text2</item>
     </style>
 
-    <style name="ThemeOverlay.CloudFolder.BottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
-        <item name="bottomSheetStyle">@style/Widget.CloudFolder.BottomSheet</item>
+    <!-- ===== Thẻ, FAB, tiến độ, thanh tab ===== -->
+    <style name="Widget.CF.Card" parent="Widget.Material3.CardView.Elevated">
+        <item name="cardCornerRadius">4dp</item>
+        <item name="cardBackgroundColor">@color/cf_surface</item>
+        <item name="cardElevation">@dimen/cf_card_elevation</item>
+        <item name="strokeWidth">@dimen/cf_card_stroke</item>
+        <item name="strokeColor">@color/cf_line</item>
+    </style>
+    <style name="Widget.CF.ExtendedFab" parent="Widget.Material3.ExtendedFloatingActionButton.Icon.Primary">
+        <item name="backgroundTint">@color/cf_accent</item>
+        <item name="android:textColor">@color/cf_on_accent</item>
+        <item name="iconTint">@color/cf_on_accent</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.CF.Corner8</item>
+        <item name="android:textAppearance">@style/TextAppearance.CF.LabelLarge</item>
+        <item name="elevation">3dp</item>
+    </style>
+    <style name="Widget.CF.Fab" parent="Widget.Material3.FloatingActionButton.Primary">
+        <item name="backgroundTint">@color/cf_accent</item>
+        <item name="tint">@color/cf_on_accent</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.CF.Corner8</item>
+    </style>
+    <style name="Widget.CF.LinearProgress" parent="Widget.Material3.LinearProgressIndicator">
+        <item name="trackThickness">4dp</item>
+        <item name="trackCornerRadius">2dp</item>
+        <item name="indicatorColor">@color/cf_accent</item>
+        <item name="trackColor">@color/cf_surface3</item>
+        <item name="indicatorTrackGapSize">0dp</item>
+        <item name="trackStopIndicatorSize">0dp</item>
+    </style>
+    <style name="Widget.CF.CircularProgress" parent="Widget.Material3.CircularProgressIndicator">
+        <item name="indicatorColor">@color/cf_accent</item>
+        <item name="trackColor">@android:color/transparent</item>
+    </style>
+    <style name="Widget.CF.BottomNav" parent="Widget.Material3.BottomNavigationView">
+        <item name="backgroundTint">@color/cf_surface</item>
+        <item name="android:minHeight">80dp</item>
+        <item name="elevation">0dp</item>
+        <item name="labelVisibilityMode">labeled</item>
+        <item name="itemIconTint">@color/selector_nav_icon</item>
+        <item name="itemTextColor">@color/selector_nav_text</item>
+        <item name="itemTextAppearanceInactive">@style/TextAppearance.CF.LabelMedium</item>
+        <item name="itemTextAppearanceActive">@style/TextAppearance.CF.LabelMedium.Active</item>
+        <item name="itemActiveIndicatorStyle">@style/Widget.CF.BottomNav.Indicator</item>
+    </style>
+    <style name="Widget.CF.BottomNav.Indicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">@color/cf_accent_fill</item>
+        <item name="android:width">64dp</item>
+        <item name="android:height">32dp</item>
+    </style>
+    <style name="Widget.CF.Divider" parent="Widget.Material3.MaterialDivider">
+        <item name="dividerColor">@color/cf_line</item>
+    </style>
+    <style name="Widget.CF.PopupMenu" parent="Widget.Material3.PopupMenu">
+        <item name="android:popupBackground">@drawable/bg_popup</item>
     </style>
 
-    <style name="Widget.CloudFolder.BottomSheet" parent="Widget.Material3.BottomSheet.Modal">
-        <item name="backgroundTint">?attr/colorSurfaceContainerLow</item>
+    <!-- ===== Bottom sheet, dialog, snackbar ===== -->
+    <style name="ThemeOverlay.CF.BottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.CF.BottomSheet</item>
+        <item name="android:navigationBarColor">@color/cf_surface</item>
+        <item name="android:backgroundDimAmount">0.42</item>
     </style>
-
-    <style name="ThemeOverlay.CloudFolder.AlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
-        <item name="dialogCornerRadius">28dp</item>
+    <style name="Widget.CF.BottomSheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="backgroundTint">@color/cf_surface</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.CF.SheetTop</item>
     </style>
-
-    <!-- Ảnh thumbnail bo góc -->
-    <style name="ShapeAppearance.CloudFolder.Thumbnail" parent="">
+    <style name="ShapeAppearance.CF.SheetTop" parent="">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">14dp</item>
+        <item name="cornerSizeTopLeft">16dp</item>
+        <item name="cornerSizeTopRight">16dp</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
     </style>
-    <!-- Ô lựa chọn trong bottom sheet "Thêm mới" -->
-    <style name="Widget.CloudFolder.CreateOption" parent="">
+    <style name="ThemeOverlay.CF.AlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.CF.Corner8</item>
+        <item name="backgroundTint">@color/cf_surface</item>
+        <item name="materialAlertDialogTitleTextStyle">@style/TextAppearance.CF.DialogTitle</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Widget.CF.Button.Text</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Widget.CF.Button.Text</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Widget.CF.Button.Text</item>
+    </style>
+    <style name="TextAppearance.CF.DialogTitle" parent="MaterialAlertDialog.Material3.Title.Text">
+        <item name="fontFamily">@font/source_serif_semibold</item>
+        <item name="android:fontFamily">@font/source_serif_semibold</item>
+        <item name="android:textSize">22sp</item>
+        <item name="android:textColor">@color/cf_text</item>
+    </style>
+    <style name="Widget.CF.Snackbar" parent="Widget.Material3.Snackbar">
+        <item name="backgroundTint">@color/cf_snackbar_bg</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.CF.Corner4</item>
+    </style>
+    <style name="Widget.CF.Snackbar.Text" parent="Widget.Material3.Snackbar.TextView">
+        <item name="android:textColor">@color/cf_snackbar_text</item>
+        <item name="android:textAppearance">@style/TextAppearance.CF.BodyMedium</item>
+    </style>
+    <style name="Widget.CF.Snackbar.Button" parent="Widget.Material3.Button.TextButton.Snackbar">
+        <item name="android:textColor">@color/cf_snackbar_action</item>
+        <item name="android:textAppearance">@style/TextAppearance.CF.TitleSmall</item>
+    </style>
+
+    <!-- Nút trong thanh thao tác hàng loạt (icon trên, nhãn dưới, chia đều chiều ngang) -->
+    <style name="Widget.CF.BatchAction" parent="Widget.Material3.Button.TextButton">
         <item name="android:layout_width">0dp</item>
-        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_height">match_parent</item>
         <item name="android:layout_weight">1</item>
-        <item name="android:orientation">vertical</item>
-        <item name="android:gravity">center_horizontal</item>
-        <item name="android:paddingTop">16dp</item>
-        <item name="android:paddingBottom">16dp</item>
-        <item name="android:background">@drawable/bg_list_item</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="cornerRadius">0dp</item>
+        <item name="iconGravity">top</item>
+        <item name="iconPadding">4dp</item>
+        <item name="android:textColor">@color/cf_text</item>
+        <item name="iconTint">@color/cf_text</item>
+        <item name="android:textAppearance">@style/TextAppearance.CF.LabelMedium</item>
+    </style>
+    <style name="Widget.CF.BatchAction.Danger">
+        <item name="android:textColor">@color/cf_error</item>
+        <item name="iconTint">@color/cf_error</item>
+    </style>
+
+    <!-- Segmented control (Đăng nhập/Đăng ký, Với tôi/Tôi đã chia sẻ): mục đang chọn nền accent_fill -->
+    <style name="Widget.CF.Segment" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:minHeight">48dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="cornerRadius">4dp</item>
+        <item name="strokeColor">@color/cf_line</item>
+        <item name="backgroundTint">@color/selector_toggle_bg</item>
+        <item name="android:textColor">@color/selector_segment_text</item>
+        <item name="android:textAppearance">@style/TextAppearance.CF.BodyMedium</item>
+    </style>
+
+    <!-- ===== Dòng danh sách ===== -->
+    <!-- Ô loại tệp 40x40dp: chữ viết tắt trắng trên nền màu loại tệp (FileVisuals) -->
+    <style name="Widget.CF.TypeTile" parent="">
+        <item name="android:layout_width">40dp</item>
+        <item name="android:layout_height">40dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:background">@drawable/bg_corner4</item>
+        <item name="android:textAppearance">@style/TextAppearance.CF.Badge</item>
+        <item name="android:textColor">@color/type_on</item>
+        <item name="android:maxLines">1</item>
+    </style>
+    <!-- Nhãn nhỏ "Đã chia sẻ", "Chỉ xem" -->
+    <style name="Widget.CF.Tag" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/bg_corner2</item>
+        <item name="android:backgroundTint">@color/cf_accent_fill</item>
+        <item name="android:paddingStart">6dp</item>
+        <item name="android:paddingEnd">6dp</item>
+        <item name="android:paddingTop">2dp</item>
+        <item name="android:paddingBottom">2dp</item>
+        <item name="android:textAppearance">@style/TextAppearance.CF.Semibold</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">@color/cf_accent_text</item>
+        <item name="android:maxLines">1</item>
+    </style>
+    <style name="Widget.CF.Tag.Muted">
+        <item name="android:backgroundTint">@color/cf_surface2</item>
+        <item name="android:textColor">@color/cf_text2</item>
+    </style>
+    <!-- Dòng menu trong bottom sheet: icon + chữ, cao 56dp -->
+    <style name="Widget.CF.SheetRow" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">56dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">20dp</item>
+        <item name="android:drawablePadding">16dp</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:textAppearance">@style/TextAppearance.CF.BodyLarge</item>
+        <item name="drawableTint">@color/cf_text</item>
         <item name="android:clickable">true</item>
         <item name="android:focusable">true</item>
     </style>
-
-    <style name="Widget.CloudFolder.CreateOptionIcon" parent="">
-        <item name="android:layout_width">64dp</item>
-        <item name="android:layout_height">64dp</item>
-        <item name="android:padding">18dp</item>
-        <item name="android:background">@drawable/bg_rounded_20</item>
-        <item name="android:contentDescription">@null</item>
-    </style>
-
-    <style name="Widget.CloudFolder.CreateOptionLabel" parent="">
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">10dp</item>
-        <item name="android:textAppearance">?attr/textAppearanceLabelLarge</item>
-        <item name="android:textColor">?attr/colorOnSurface</item>
+    <style name="Widget.CF.SheetRow.Danger">
+        <item name="android:textColor">@color/cf_error</item>
+        <item name="drawableTint">@color/cf_error</item>
     </style>
 </resources>

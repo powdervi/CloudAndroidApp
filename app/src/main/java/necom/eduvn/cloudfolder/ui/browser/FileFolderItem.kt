@@ -14,4 +14,10 @@ sealed class FileFolderItem {
             is FolderItem -> "folder:${folder.id}"
             is FileItem -> "file:${file.id}"
         }
+
+    val name: String
+        get() = when (this) {
+            is FolderItem -> folder.name
+            is FileItem -> file.name
+        }
 }

@@ -1,13 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Sơ đồ điều hướng "Trang nhất":
+     - launcher -> auth -> 4 tab dưới (mỗi tab là một graph lồng, giữ back stack riêng):
+       home_graph (Trang chủ), files_graph (Tệp + thư mục con), shared_graph (Chia sẻ), profile_graph (Tôi).
+     - Các màn hình phụ dùng chung (chi tiết tệp, hỏi AI, tìm kiếm AI, thống kê, thùng rác) nằm ở graph gốc,
+       mở bằng global action từ bất kỳ tab nào; thanh tab ẩn khi ở các màn hình này. -->
 <navigation xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/nav_graph"
     app:startDestination="@id/launcherFragment">
 
-    <!-- Hỏi đáp AI về một file: mở được từ cả thư mục gốc lẫn thư mục con -->
+    <!-- ===== Global actions ===== -->
+    <action
+        android:id="@+id/action_global_fileDetail"
+        app:destination="@id/fileDetailFragment" />
     <action
         android:id="@+id/action_global_documentChat"
         app:destination="@id/documentChatFragment" />
+    <action
+        android:id="@+id/action_global_aiSearch"
+        app:destination="@id/aiSearchFragment" />
+    <action
+        android:id="@+id/action_global_statistics"
+        app:destination="@id/statisticsFragment" />
+    <action
+        android:id="@+id/action_global_trash"
+        app:destination="@id/trashFragment" />
+    <!-- Mở một thư mục của mình từ bất kỳ đâu (trang chủ, tìm kiếm, breadcrumb, tab Chia sẻ) -->
+    <action
+        android:id="@+id/action_global_folder"
+        app:destination="@id/folderDetailFragment" />
+    <action
+        android:id="@+id/action_global_sharedFolder"
+        app:destination="@id/sharedFolderFragment" />
+    <!-- Đăng xuất: xóa toàn bộ back stack rồi về màn hình đăng nhập -->
+    <action
+        android:id="@+id/action_global_auth"
+        app:destination="@id/authFragment"
+        app:popUpTo="@id/nav_graph"
+        app:popUpToInclusive="true" />
 
     <fragment
         android:id="@+id/launcherFragment"
@@ -16,71 +46,108 @@
         <action
             android:id="@+id/action_launcher_to_auth"
             app:destination="@id/authFragment"
-            app:popUpToInclusive="true"
-            app:popUpTo="@id/launcherFragment" />
+            app:popUpTo="@id/launcherFragment"
+            app:popUpToInclusive="true" />
         <action
-            android:id="@+id/action_launcher_to_dashboard"
-            app:destination="@id/dashboardFragment"
-            app:popUpToInclusive="true"
-            app:popUpTo="@id/launcherFragment" />
+            android:id="@+id/action_launcher_to_home"
+            app:destination="@id/home_graph"
+            app:popUpTo="@id/launcherFragment"
+            app:popUpToInclusive="true" />
     </fragment>
 
     <fragment
         android:id="@+id/authFragment"
         android:name="necom.eduvn.cloudfolder.ui.auth.AuthFragment"
-        android:label="Auth">
+        android:label="Đăng nhập">
         <action
-            android:id="@+id/action_auth_to_dashboard"
-            app:destination="@id/dashboardFragment"
+            android:id="@+id/action_auth_to_home"
+            app:destination="@id/home_graph"
             app:popUpTo="@id/authFragment"
             app:popUpToInclusive="true" />
     </fragment>
 
+    <!-- ===== Tab Trang chủ ===== -->
+    <navigation
+        android:id="@+id/home_graph"
+        app:startDestination="@id/homeFragment">
+        <fragment
+            android:id="@+id/homeFragment"
+            android:name="necom.eduvn.cloudfolder.ui.home.HomeFragment"
+            android:label="Trang chủ" />
+    </navigation>
+
+    <!-- ===== Tab Tệp: "Tệp của tôi" (folderId rỗng) và các thư mục con (cùng một Fragment) ===== -->
+    <navigation
+        android:id="@+id/files_graph"
+        app:startDestination="@id/filesFragment">
+        <fragment
+            android:id="@+id/filesFragment"
+            android:name="necom.eduvn.cloudfolder.ui.browser.FolderBrowserFragment"
+            android:label="Tệp của tôi" />
+        <fragment
+            android:id="@+id/folderDetailFragment"
+            android:name="necom.eduvn.cloudfolder.ui.browser.FolderBrowserFragment"
+            android:label="Thư mục">
+            <argument
+                android:name="folderId"
+                app:argType="string" />
+            <argument
+                android:name="folderName"
+                app:argType="string" />
+            <action
+                android:id="@+id/action_folderDetail_to_folderDetail"
+                app:destination="@id/folderDetailFragment" />
+        </fragment>
+    </navigation>
+
+    <!-- ===== Tab Chia sẻ: "Với tôi" / "Tôi đã chia sẻ", và nội dung thư mục được chia sẻ (chỉ xem) ===== -->
+    <navigation
+        android:id="@+id/shared_graph"
+        app:startDestination="@id/sharedFragment">
+        <fragment
+            android:id="@+id/sharedFragment"
+            android:name="necom.eduvn.cloudfolder.ui.shared.SharedHubFragment"
+            android:label="Chia sẻ" />
+        <fragment
+            android:id="@+id/sharedFolderFragment"
+            android:name="necom.eduvn.cloudfolder.ui.shared.SharedBrowserFragment"
+            android:label="Được chia sẻ">
+            <argument
+                android:name="folderId"
+                app:argType="string" />
+            <argument
+                android:name="folderName"
+                app:argType="string" />
+            <action
+                android:id="@+id/action_sharedFolder_to_sharedFolder"
+                app:destination="@id/sharedFolderFragment" />
+        </fragment>
+    </navigation>
+
+    <!-- ===== Tab Tôi ===== -->
+    <navigation
+        android:id="@+id/profile_graph"
+        app:startDestination="@id/profileFragment">
+        <fragment
+            android:id="@+id/profileFragment"
+            android:name="necom.eduvn.cloudfolder.ui.profile.ProfileFragment"
+            android:label="Tôi" />
+    </navigation>
+
+    <!-- ===== Màn hình phụ dùng chung ===== -->
     <fragment
-        android:id="@+id/dashboardFragment"
-        android:name="necom.eduvn.cloudfolder.ui.browser.FolderBrowserFragment"
-        android:label="@string/my_folders">
-        <action
-            android:id="@+id/action_dashboard_to_folderDetail"
-            app:destination="@id/folderDetailFragment" />
-        <action
-            android:id="@+id/action_dashboard_to_statistics"
-            app:destination="@id/statisticsFragment" />
-        <action
-            android:id="@+id/action_dashboard_to_trash"
-            app:destination="@id/trashFragment" />
-        <action
-            android:id="@+id/action_dashboard_to_shared"
-            app:destination="@id/sharedBrowserFragment" />
-        <action
-            android:id="@+id/action_dashboard_to_aiSearch"
-            app:destination="@id/aiSearchFragment" />
-        <action
-            android:id="@+id/action_dashboard_to_auth"
-            app:destination="@id/authFragment"
-            app:popUpTo="@id/dashboardFragment"
-            app:popUpToInclusive="true" />
+        android:id="@+id/fileDetailFragment"
+        android:name="necom.eduvn.cloudfolder.ui.detail.FileDetailFragment"
+        android:label="Chi tiết tệp">
+        <argument
+            android:name="fileId"
+            app:argType="string" />
+        <!-- true: tệp người khác chia sẻ, chỉ xem (không đổi tên/di chuyển/xóa) -->
+        <argument
+            android:name="readOnly"
+            android:defaultValue="false"
+            app:argType="boolean" />
     </fragment>
-
-    <fragment
-        android:id="@+id/statisticsFragment"
-        android:name="necom.eduvn.cloudfolder.ui.statistics.StatisticsFragment"
-        android:label="Thống kê" />
-
-    <fragment
-        android:id="@+id/trashFragment"
-        android:name="necom.eduvn.cloudfolder.ui.trash.TrashFragment"
-        android:label="@string/trash" />
-
-    <fragment
-        android:id="@+id/aiSearchFragment"
-        android:name="necom.eduvn.cloudfolder.ui.ai.AiSearchFragment"
-        android:label="@string/ai_assistant">
-        <action
-            android:id="@+id/action_aiSearch_to_folderDetail"
-            app:destination="@id/folderDetailFragment" />
-    </fragment>
-
     <fragment
         android:id="@+id/documentChatFragment"
         android:name="necom.eduvn.cloudfolder.ui.chat.DocumentChatFragment"
@@ -91,40 +158,22 @@
         <argument
             android:name="fileName"
             app:argType="string" />
+        <!-- true: mở từ "Tóm tắt bằng AI" -> tự tạo bản tóm tắt nếu chưa có -->
+        <argument
+            android:name="autoSummary"
+            android:defaultValue="false"
+            app:argType="boolean" />
     </fragment>
-
-    <!-- "Được chia sẻ với tôi": folderId rỗng = danh sách gốc; khác rỗng = nội dung thư mục được chia sẻ -->
     <fragment
-        android:id="@+id/sharedBrowserFragment"
-        android:name="necom.eduvn.cloudfolder.ui.shared.SharedBrowserFragment"
-        android:label="Được chia sẻ với tôi">
-        <argument
-            android:name="folderId"
-            android:defaultValue=""
-            app:argType="string" />
-        <argument
-            android:name="folderName"
-            android:defaultValue=""
-            app:argType="string" />
-        <action
-            android:id="@+id/action_shared_to_shared"
-            app:destination="@id/sharedBrowserFragment" />
-    </fragment>
-
+        android:id="@+id/aiSearchFragment"
+        android:name="necom.eduvn.cloudfolder.ui.ai.AiSearchFragment"
+        android:label="Tìm kiếm" />
     <fragment
-        android:id="@+id/folderDetailFragment"
-        android:name="necom.eduvn.cloudfolder.ui.browser.FolderBrowserFragment"
-        android:label="Folder">
-        <argument
-            android:name="folderId"
-            app:argType="string" />
-        <argument
-            android:name="folderName"
-            app:argType="string" />
-        <action
-            android:id="@+id/action_folderDetail_to_folderDetail"
-            app:destination="@id/folderDetailFragment" />
-    </fragment>
-
+        android:id="@+id/statisticsFragment"
+        android:name="necom.eduvn.cloudfolder.ui.statistics.StatisticsFragment"
+        android:label="Thống kê" />
+    <fragment
+        android:id="@+id/trashFragment"
+        android:name="necom.eduvn.cloudfolder.ui.trash.TrashFragment"
+        android:label="Thùng rác" />
 </navigation>
-

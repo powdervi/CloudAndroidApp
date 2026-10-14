@@ -2,78 +2,104 @@ package necom.eduvn.cloudfolder.ui.common
 
 import android.content.res.ColorStateList
 import android.view.View
+import android.widget.ImageView
+import android.widget.TextView
 import androidx.annotation.ColorRes
-import androidx.annotation.DrawableRes
 import androidx.core.content.ContextCompat
-import androidx.core.widget.ImageViewCompat
 import coil.load
 import necom.eduvn.cloudfolder.R
 import necom.eduvn.cloudfolder.data.model.CloudFile
-import necom.eduvn.cloudfolder.databinding.ItemFileBinding
-import necom.eduvn.cloudfolder.util.FormatUtils
 import java.util.Locale
 
-// Icon + màu theo loại file, dùng chung cho danh sách chính, thùng rác, tìm kiếm AI và màn chia sẻ.
+// Nhận diện loại tệp theo thiết kế "Trang nhất": ô vuông màu theo loại + chữ viết tắt (PDF, MP4, XLS...).
+// Dùng chung cho mọi danh sách, thẻ lưới, trang chi tiết, chat và biểu đồ thống kê.
 object FileVisuals {
 
-    data class TypeStyle(
-        @DrawableRes val icon: Int,
-        @ColorRes val container: Int,
-        @ColorRes val onContainer: Int
-    )
+    enum class Kind(val label: String, @ColorRes val color: Int, @ColorRes val onColor: Int) {
+        IMAGE("Hình ảnh", R.color.type_image, R.color.type_on),
+        VIDEO("Video", R.color.type_video, R.color.type_video_on),
+        PDF("PDF", R.color.type_pdf, R.color.type_on),
+        DOCUMENT("Tài liệu", R.color.type_doc, R.color.type_on),
+        SHEET("Bảng tính", R.color.type_sheet, R.color.type_on),
+        TEXT("Văn bản", R.color.type_text, R.color.type_on),
+        ARCHIVE("Nén", R.color.type_archive, R.color.type_on),
+        OTHER("Khác", R.color.type_other, R.color.type_on)
+    }
 
-    fun styleFor(name: String, mimeType: String?): TypeStyle {
+    fun kindOf(name: String, mimeType: String?): Kind {
         val mime = mimeType.orEmpty()
-        val ext = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        val ext = extensionOf(name)
         return when {
-            mime.contains("pdf") || ext == "pdf" ->
-                TypeStyle(R.drawable.ic_pdf, R.color.type_pdf_container, R.color.type_pdf_on)
-            mime.startsWith("image/") ->
-                TypeStyle(R.drawable.ic_image, R.color.type_image_container, R.color.type_image_on)
-            mime.startsWith("video/") ->
-                TypeStyle(R.drawable.ic_video, R.color.type_media_container, R.color.type_media_on)
-            mime.startsWith("audio/") ->
-                TypeStyle(R.drawable.ic_audio, R.color.type_media_container, R.color.type_media_on)
-            mime.contains("sheet") || mime.contains("excel") || ext in setOf("xls", "xlsx", "csv") ->
-                TypeStyle(R.drawable.ic_sheet, R.color.type_sheet_container, R.color.type_sheet_on)
-            mime.contains("presentation") || mime.contains("powerpoint") || ext in setOf("ppt", "pptx") ->
-                TypeStyle(R.drawable.ic_slides, R.color.type_slide_container, R.color.type_slide_on)
-            mime.contains("word") || mime.startsWith("text/") || ext in setOf("doc", "docx", "txt", "md", "rtf") ->
-                TypeStyle(R.drawable.ic_document, R.color.type_doc_container, R.color.type_doc_on)
-            mime.contains("zip") || mime.contains("compressed") || ext in setOf("zip", "rar", "7z") ->
-                TypeStyle(R.drawable.ic_archive, R.color.type_archive_container, R.color.type_archive_on)
-            else -> TypeStyle(R.drawable.ic_file_other, R.color.type_other_container, R.color.type_other_on)
+            mime.startsWith("image/") -> Kind.IMAGE
+            mime.startsWith("video/") -> Kind.VIDEO
+            mime.contains("pdf") || ext == "pdf" -> Kind.PDF
+            mime.contains("sheet") || mime.contains("excel") || ext in setOf("xls", "xlsx", "csv") -> Kind.SHEET
+            mime.contains("word") || mime.contains("presentation") || ext in setOf("doc", "docx", "ppt", "pptx", "rtf") -> Kind.DOCUMENT
+            mime.startsWith("text/") || ext in setOf("txt", "md") -> Kind.TEXT
+            mime.contains("zip") || mime.contains("compressed") || ext in setOf("zip", "rar", "7z") -> Kind.ARCHIVE
+            else -> Kind.OTHER
         }
     }
 
-    // Ảnh/video: thumbnail bo góc (lỗi tải thì quay về icon). Loại khác: icon trên ô màu.
-    fun bindFileIcon(binding: ItemFileBinding, file: CloudFile) {
-        val context = binding.root.context
-        val style = styleFor(file.name, file.mimeType)
-        binding.layoutIcon.setImageResource(style.icon)
-        binding.layoutIcon.backgroundTintList = ContextCompat.getColorStateList(context, style.container)
-        ImageViewCompat.setImageTintList(binding.layoutIcon, ContextCompat.getColorStateList(context, style.onContainer))
-        binding.layoutIcon.contentDescription = FormatUtils.iconLabel(file.name, file.mimeType)
-
-        val showThumbnail = FormatUtils.isImageOrVideo(file.mimeType) && file.downloadUrl.isNotEmpty()
-        binding.imgThumbnail.visibility = if (showThumbnail) View.VISIBLE else View.GONE
-        binding.layoutIcon.visibility = if (showThumbnail) View.INVISIBLE else View.VISIBLE
-        if (showThumbnail) {
-            binding.imgThumbnail.load(file.downloadUrl) {
-                crossfade(true)
-                listener(onError = { _, _ ->
-                    binding.imgThumbnail.visibility = View.GONE
-                    binding.layoutIcon.visibility = View.VISIBLE
-                })
-            }
+    // Chữ trên ô loại tệp: phần mở rộng viết hoa (tối đa 4 ký tự), hoặc nhãn mặc định theo loại.
+    fun abbreviation(name: String, mimeType: String?): String {
+        val ext = extensionOf(name).uppercase(Locale.ROOT)
+        return when (kindOf(name, mimeType)) {
+            Kind.SHEET -> "XLS"
+            Kind.DOCUMENT -> if (ext.startsWith("PPT")) "PPT" else "DOC"
+            Kind.VIDEO -> ext.takeIf { it.isNotEmpty() && it.length <= 4 } ?: "VID"
+            else -> ext.takeIf { it.isNotEmpty() && it.length <= 4 } ?: "FILE"
         }
     }
 
-    // Nhãn tròn (ví dụ số ngày còn lại trong thùng rác): nền + màu chữ lấy từ theme.
-    fun tintBadge(badge: android.widget.TextView, containerAttr: Int, onContainerAttr: Int) {
-        val container = com.google.android.material.color.MaterialColors.getColor(badge, containerAttr)
-        val onContainer = com.google.android.material.color.MaterialColors.getColor(badge, onContainerAttr)
-        badge.backgroundTintList = ColorStateList.valueOf(container)
-        badge.setTextColor(onContainer)
+    // Dòng mô tả loại ở trang chi tiết: "Ảnh JPG", "Tài liệu PDF", "Video MP4"...
+    fun kindLabel(file: CloudFile): String {
+        val abbr = abbreviation(file.name, file.mimeType)
+        return when (kindOf(file.name, file.mimeType)) {
+            Kind.IMAGE -> "Ảnh $abbr"
+            Kind.VIDEO -> "Video $abbr"
+            Kind.PDF -> "Tài liệu PDF"
+            Kind.DOCUMENT -> "Tài liệu $abbr"
+            Kind.SHEET -> "Bảng tính $abbr"
+            Kind.TEXT -> "Văn bản $abbr"
+            Kind.ARCHIVE -> "Tệp nén $abbr"
+            Kind.OTHER -> "Tệp $abbr"
+        }
     }
+
+    fun isImage(file: CloudFile) = file.mimeType.startsWith("image/") && file.downloadUrl.isNotEmpty()
+
+    // Ô loại tệp: nền màu loại, chữ viết tắt.
+    fun bindTile(tile: TextView, name: String, mimeType: String?) {
+        val kind = kindOf(name, mimeType)
+        tile.text = abbreviation(name, mimeType)
+        tile.backgroundTintList = ContextCompat.getColorStateList(tile.context, kind.color)
+        tile.setTextColor(ContextCompat.getColor(tile.context, kind.onColor))
+    }
+
+    // Ảnh: hiện thumbnail (lỗi tải thì quay về ô loại tệp). Loại khác: chỉ hiện ô loại tệp.
+    fun bindPreview(thumbnail: ImageView, tile: TextView, file: CloudFile) {
+        bindTile(tile, file.name, file.mimeType)
+        if (!isImage(file)) {
+            thumbnail.visibility = View.GONE
+            tile.visibility = View.VISIBLE
+            return
+        }
+        thumbnail.visibility = View.VISIBLE
+        tile.visibility = View.INVISIBLE
+        thumbnail.load(file.downloadUrl) {
+            crossfade(true)
+            listener(onError = { _, _ ->
+                thumbnail.visibility = View.GONE
+                tile.visibility = View.VISIBLE
+            })
+        }
+    }
+
+    fun tint(view: View, @ColorRes color: Int) {
+        view.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(view.context, color))
+    }
+
+    private fun extensionOf(name: String): String =
+        name.substringAfterLast('.', "").lowercase(Locale.ROOT)
 }

@@ -1,7 +1,7 @@
 package necom.eduvn.cloudfolder.ui.trash
 
-import necom.eduvn.cloudfolder.ui.common.FileVisuals
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import android.widget.PopupMenu
 import android.widget.TextView
@@ -9,20 +9,19 @@ import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import coil.load
 import necom.eduvn.cloudfolder.R
-import necom.eduvn.cloudfolder.ui.common.showWithIcons
 import necom.eduvn.cloudfolder.data.FirebaseRepository
 import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Folder
 import necom.eduvn.cloudfolder.databinding.ItemFileBinding
 import necom.eduvn.cloudfolder.databinding.ItemFolderBinding
 import necom.eduvn.cloudfolder.ui.browser.FileFolderItem
-import necom.eduvn.cloudfolder.util.FormatUtils
+import necom.eduvn.cloudfolder.ui.common.FileVisuals
+import necom.eduvn.cloudfolder.ui.common.showWithIcons
 import java.util.concurrent.TimeUnit
 
-// Danh sách trong Thùng rác: mỗi mục chỉ có 2 hành động (Khôi phục / Xóa vĩnh viễn),
-// không cho mở/sửa/di chuyển như FileFolderAdapter ở màn hình chính.
+// Danh sách trong Thùng rác: nút khôi phục ngay trên dòng, ⋮ có "Xóa vĩnh viễn".
+// Không cho mở/sửa/di chuyển như ở danh sách thư mục.
 class TrashAdapter(
     private val onRestoreFolder: (Folder) -> Unit,
     private val onDeleteFolderForever: (Folder) -> Unit,
@@ -31,115 +30,71 @@ class TrashAdapter(
 ) : ListAdapter<FileFolderItem, RecyclerView.ViewHolder>(Diff) {
 
     object Diff : DiffUtil.ItemCallback<FileFolderItem>() {
-        override fun areItemsTheSame(oldItem: FileFolderItem, newItem: FileFolderItem): Boolean {
-            return when {
-                oldItem is FileFolderItem.FolderItem && newItem is FileFolderItem.FolderItem ->
-                    oldItem.folder.id == newItem.folder.id
-                oldItem is FileFolderItem.FileItem && newItem is FileFolderItem.FileItem ->
-                    oldItem.file.id == newItem.file.id
-                else -> false
-            }
-        }
-
-        override fun areContentsTheSame(oldItem: FileFolderItem, newItem: FileFolderItem): Boolean {
-            return oldItem == newItem
-        }
+        override fun areItemsTheSame(oldItem: FileFolderItem, newItem: FileFolderItem) = oldItem.key == newItem.key
+        override fun areContentsTheSame(oldItem: FileFolderItem, newItem: FileFolderItem) = oldItem == newItem
     }
 
-    override fun getItemViewType(position: Int): Int {
-        return when (getItem(position)) {
-            is FileFolderItem.FolderItem -> VIEW_TYPE_FOLDER
-            is FileFolderItem.FileItem -> VIEW_TYPE_FILE
-        }
+    override fun getItemViewType(position: Int): Int = when (getItem(position)) {
+        is FileFolderItem.FolderItem -> VIEW_TYPE_FOLDER
+        is FileFolderItem.FileItem -> VIEW_TYPE_FILE
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
-        return when (viewType) {
-            VIEW_TYPE_FOLDER -> FolderViewHolder(
-                ItemFolderBinding.inflate(LayoutInflater.from(parent.context), parent, false)
-            )
-            VIEW_TYPE_FILE -> FileViewHolder(
-                ItemFileBinding.inflate(LayoutInflater.from(parent.context), parent, false)
-            )
-            else -> throw IllegalArgumentException("Unknown view type: $viewType")
-        }
+        val inflater = LayoutInflater.from(parent.context)
+        return if (viewType == VIEW_TYPE_FOLDER) FolderHolder(ItemFolderBinding.inflate(inflater, parent, false))
+        else FileHolder(ItemFileBinding.inflate(inflater, parent, false))
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val item = getItem(position)) {
-            is FileFolderItem.FolderItem -> (holder as FolderViewHolder).bind(item.folder)
-            is FileFolderItem.FileItem -> (holder as FileViewHolder).bind(item.file)
+            is FileFolderItem.FolderItem -> (holder as FolderHolder).bind(item.folder)
+            is FileFolderItem.FileItem -> (holder as FileHolder).bind(item.file)
         }
     }
 
-    // Hiển thị số ngày còn lại trước khi bị xóa vĩnh viễn, đổi màu theo mức độ khẩn cấp
-    // (đỏ: <=3 ngày, cam: <=10 ngày, xanh: còn nhiều thời gian).
-    private fun bindDaysLeft(badge: TextView, deletedAt: Long) {
+    // "Còn 27 ngày"; dưới 7 ngày chuyển sang màu lỗi.
+    private fun bindDaysLeft(meta: TextView, deletedAt: Long) {
         val elapsedDays = TimeUnit.MILLISECONDS.toDays(System.currentTimeMillis() - deletedAt).toInt()
         val daysLeft = (FirebaseRepository.TRASH_RETENTION_DAYS - elapsedDays).coerceAtLeast(0)
-
-        badge.visibility = ViewGroup.VISIBLE
-        badge.text = if (daysLeft <= 0) {
-            badge.context.getString(R.string.expires_today)
-        } else {
-            badge.context.getString(R.string.days_left, daysLeft)
-        }
-
-        val (container, onContainer) = when {
-            daysLeft <= 3 -> com.google.android.material.R.attr.colorErrorContainer to com.google.android.material.R.attr.colorOnErrorContainer
-            daysLeft <= 10 -> com.google.android.material.R.attr.colorTertiaryContainer to com.google.android.material.R.attr.colorOnTertiaryContainer
-            else -> com.google.android.material.R.attr.colorSecondaryContainer to com.google.android.material.R.attr.colorOnSecondaryContainer
-        }
-        FileVisuals.tintBadge(badge, container, onContainer)
+        meta.text = if (daysLeft <= 0) meta.context.getString(R.string.expires_today) else "Còn $daysLeft ngày"
+        meta.setTextColor(ContextCompat.getColor(meta.context, if (daysLeft < 7) R.color.cf_error else R.color.cf_text2))
     }
 
-    private fun showTrashMenu(anchor: android.view.View, onRestore: () -> Unit, onDeleteForever: () -> Unit) {
+    private fun showMenu(anchor: View, onRestore: () -> Unit, onDeleteForever: () -> Unit) {
         val popup = PopupMenu(anchor.context, anchor)
-        popup.menuInflater.inflate(R.menu.menu_trash_item, popup.menu)
-        popup.setOnMenuItemClickListener { menuItem ->
-            when (menuItem.itemId) {
-                R.id.action_restore -> {
-                    onRestore()
-                    true
-                }
-                R.id.action_delete_forever -> {
-                    onDeleteForever()
-                    true
-                }
-                else -> false
-            }
+        popup.menu.add(0, 1, 0, "Khôi phục").setIcon(R.drawable.ic_restore)
+        popup.menu.add(0, 2, 1, "Xóa vĩnh viễn").setIcon(R.drawable.ic_delete_forever)
+        popup.setOnMenuItemClickListener {
+            if (it.itemId == 1) onRestore() else onDeleteForever()
+            true
         }
         popup.showWithIcons()
     }
 
-    inner class FolderViewHolder(private val binding: ItemFolderBinding) :
-        RecyclerView.ViewHolder(binding.root) {
-
+    inner class FolderHolder(private val b: ItemFolderBinding) : RecyclerView.ViewHolder(b.root) {
         fun bind(folder: Folder) {
-            binding.tvName.text = folder.name
-            binding.tvDate.text = FormatUtils.formatDate(folder.deletedAt)
-            bindDaysLeft(binding.tvDaysLeft, folder.deletedAt)
-            binding.root.setOnClickListener(null)
-            binding.btnMenu.setOnClickListener { view ->
-                showTrashMenu(view, { onRestoreFolder(folder) }, { onDeleteFolderForever(folder) })
-            }
+            b.tvName.text = folder.name
+            bindDaysLeft(b.tvMeta, folder.deletedAt)
+            b.tvTag.visibility = View.GONE
+            b.root.setOnClickListener(null)
+            b.root.isClickable = false
+            b.btnRestore.visibility = View.VISIBLE
+            b.btnRestore.setOnClickListener { onRestoreFolder(folder) }
+            b.btnMenu.setOnClickListener { showMenu(it, { onRestoreFolder(folder) }, { onDeleteFolderForever(folder) }) }
         }
     }
 
-    inner class FileViewHolder(private val binding: ItemFileBinding) :
-        RecyclerView.ViewHolder(binding.root) {
-
+    inner class FileHolder(private val b: ItemFileBinding) : RecyclerView.ViewHolder(b.root) {
         fun bind(file: CloudFile) {
-            binding.tvName.text = file.name
-            binding.tvMeta.text = FormatUtils.formatDate(file.deletedAt)
-            bindDaysLeft(binding.tvDaysLeft, file.deletedAt)
-            binding.root.setOnClickListener(null)
-
-            FileVisuals.bindFileIcon(binding, file)
-
-            binding.btnMenu.setOnClickListener { view ->
-                showTrashMenu(view, { onRestoreFile(file) }, { onDeleteFileForever(file) })
-            }
+            b.tvName.text = file.name
+            bindDaysLeft(b.tvMeta, file.deletedAt)
+            b.tvTag.visibility = View.GONE
+            FileVisuals.bindPreview(b.imgThumbnail, b.tvType, file)
+            b.root.setOnClickListener(null)
+            b.root.isClickable = false
+            b.btnRestore.visibility = View.VISIBLE
+            b.btnRestore.setOnClickListener { onRestoreFile(file) }
+            b.btnMenu.setOnClickListener { showMenu(it, { onRestoreFile(file) }, { onDeleteFileForever(file) }) }
         }
     }
 

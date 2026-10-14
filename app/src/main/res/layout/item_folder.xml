@@ -1,50 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Một dòng thư mục: ô icon vàng bo góc, tên + dòng phụ, nhãn số ngày (thùng rác), nút menu.
-     Nền bg_list_item tự tô màu khi isActivated (đang được chọn). -->
+<!-- Dòng thư mục (chế độ danh sách): [ô chọn] icon thư mục đặc · tên + "3 mục · ngày" [nhãn] · [khôi phục] ⋮ -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginHorizontal="8dp"
-    android:layout_marginVertical="2dp"
     android:background="@drawable/bg_list_item"
     android:clickable="true"
     android:focusable="true"
     android:gravity="center_vertical"
-    android:minHeight="72dp"
+    android:minHeight="64dp"
     android:orientation="horizontal"
-    android:paddingVertical="10dp"
-    android:paddingStart="12dp"
-    android:paddingEnd="4dp">
+    android:paddingVertical="4dp"
+    android:paddingStart="20dp"
+    android:paddingEnd="8dp">
 
-    <FrameLayout
-        android:layout_width="48dp"
-        android:layout_height="48dp">
+    <ImageView
+        android:id="@+id/imgCheck"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:layout_marginEnd="16dp"
+        android:contentDescription="@null"
+        android:src="@drawable/ic_check_box_blank"
+        android:visibility="gone"
+        app:tint="@color/cf_text2" />
 
-        <ImageView
-            android:id="@+id/tvIcon"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@drawable/bg_icon_tile"
-            android:backgroundTint="@color/folder_container"
-            android:contentDescription="@null"
-            android:padding="12dp"
-            android:src="@drawable/ic_folder"
-            app:tint="@color/folder_on" />
-
-        <!-- Dấu tích khi dòng đang được chọn (chế độ chọn nhiều) -->
-        <ImageView
-            android:id="@+id/imgSelected"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@drawable/bg_icon_tile"
-            android:backgroundTint="?attr/colorPrimary"
-            android:contentDescription="@null"
-            android:padding="12dp"
-            android:src="@drawable/ic_check"
-            android:visibility="gone"
-            app:tint="?attr/colorOnPrimary" />
-    </FrameLayout>
+    <ImageView
+        android:id="@+id/imgFolder"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:contentDescription="@null"
+        android:padding="5dp"
+        android:src="@drawable/ic_folder"
+        app:tint="@color/cf_text2" />
 
     <LinearLayout
         android:layout_width="0dp"
@@ -59,39 +46,45 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textAppearance="?attr/textAppearanceTitleMedium"
-            android:textColor="?attr/colorOnSurface" />
+            android:textAppearance="?attr/textAppearanceBodyLarge" />
 
-        <TextView
-            android:id="@+id/tvDate"
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textAppearance="?attr/textAppearanceBodySmall"
-            android:textColor="?attr/colorOnSurfaceVariant" />
+            android:layout_marginTop="3dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tvMeta"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textAppearance="?attr/textAppearanceBodySmall" />
+
+            <TextView
+                android:id="@+id/tvTag"
+                style="@style/Widget.CF.Tag"
+                android:layout_marginStart="8dp"
+                android:visibility="gone" />
+        </LinearLayout>
     </LinearLayout>
 
-    <!-- Số ngày còn lại trước khi bị xóa vĩnh viễn (chỉ dùng ở màn Thùng rác) -->
-    <TextView
-        android:id="@+id/tvDaysLeft"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
-        android:background="@drawable/bg_rounded_16"
-        android:paddingHorizontal="10dp"
-        android:paddingVertical="4dp"
-        android:textAppearance="?attr/textAppearanceLabelMedium"
-        android:visibility="gone" />
-
-    <ImageButton
-        android:id="@+id/btnMenu"
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnRestore"
+        style="@style/Widget.CF.IconButton"
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:contentDescription="@string/edit_file"
-        android:src="@drawable/ic_more"
-        app:tint="?attr/colorOnSurfaceVariant" />
+        android:contentDescription="Khôi phục"
+        android:visibility="gone"
+        app:icon="@drawable/ic_restore" />
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnMenu"
+        style="@style/Widget.CF.IconButton"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:contentDescription="Thao tác"
+        app:icon="@drawable/ic_more" />
 </LinearLayout>

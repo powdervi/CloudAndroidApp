@@ -1,40 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Hỏi đáp với AI về nội dung một tài liệu -->
+<!-- Hỏi AI về MỘT tài liệu: tên tệp trên thanh tiêu đề, bản tóm tắt AI ở đầu (thu gọn được),
+     bong bóng người dùng bên phải (nền xanh nhạt), câu trả lời AI bên trái (không nền). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/colorSurface"
+    android:background="@color/cf_bg"
     android:orientation="vertical">
 
     <LinearLayout
         android:id="@+id/headerLayout"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="64dp"
         android:gravity="center_vertical"
-        android:minHeight="72dp"
         android:orientation="horizontal"
-        android:paddingHorizontal="8dp">
+        android:paddingStart="4dp"
+        android:paddingEnd="16dp">
 
-        <ImageButton
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnBack"
+            style="@style/Widget.CF.IconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Quay lại"
-            android:src="@drawable/ic_back"
-            app:tint="?attr/colorOnSurface" />
+            app:icon="@drawable/ic_back" />
 
-        <ImageView
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+        <TextView
+            android:id="@+id/tvType"
+            style="@style/Widget.CF.TypeTile"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:layout_marginStart="4dp"
-            android:background="@drawable/bg_circle"
-            android:backgroundTint="?attr/colorTertiaryContainer"
-            android:contentDescription="@null"
-            android:padding="9dp"
-            android:src="@drawable/ic_ai"
-            app:tint="?attr/colorOnTertiaryContainer" />
+            android:textSize="9sp" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -44,26 +41,93 @@
             android:orientation="vertical">
 
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Hỏi AI về tài liệu"
-                android:textAppearance="?attr/textAppearanceTitleMedium"
-                android:textColor="?attr/colorOnSurface" />
-
-            <TextView
                 android:id="@+id/tvFileName"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:ellipsize="middle"
                 android:maxLines="1"
-                android:textAppearance="?attr/textAppearanceBodySmall"
-                android:textColor="?attr/colorOnSurfaceVariant" />
+                android:textAppearance="@style/TextAppearance.CF.Semibold"
+                android:textSize="16sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Hỏi AI về tài liệu"
+                android:textAppearance="?attr/textAppearanceBodySmall" />
         </LinearLayout>
     </LinearLayout>
 
-    <com.google.android.material.divider.MaterialDivider
+    <!-- Bản tóm tắt (thu gọn/mở rộng được) -->
+    <LinearLayout
+        android:id="@+id/summaryBlock"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="20dp"
+        android:layout_marginTop="4dp"
+        android:background="@drawable/bg_corner4"
+        android:backgroundTint="@color/cf_ai_fill"
+        android:orientation="vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="12dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/summaryHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                style="@style/TextAppearance.CF.Overline"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:drawablePadding="6dp"
+                android:gravity="center_vertical"
+                android:text="Tóm tắt"
+                android:textColor="@color/cf_ai_text"
+                app:drawableStartCompat="@drawable/ic_ai_small"
+                app:drawableTint="@color/cf_ai_text" />
+
+            <ImageView
+                android:id="@+id/imgSummaryToggle"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:contentDescription="Thu gọn"
+                android:src="@drawable/ic_expand_less"
+                app:tint="@color/cf_ai_text" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvSummary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:lineSpacingExtra="2dp"
+            android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:textIsSelectable="true" />
+
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/progressSummary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:indeterminate="true"
+            android:visibility="gone"
+            app:indicatorColor="@color/cf_ai"
+            app:trackColor="@android:color/transparent" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/tvDocStatus"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="20dp"
+        android:layout_marginTop="12dp"
+        android:drawablePadding="6dp"
+        android:gravity="center_vertical"
+        android:textAppearance="?attr/textAppearanceBodySmall" />
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -75,93 +139,107 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:paddingVertical="12dp" />
+            android:paddingVertical="10dp" />
 
         <!-- Đang tải/đọc tài liệu trước khi có thể hỏi -->
-        <LinearLayout
+        <com.google.android.material.progressindicator.CircularProgressIndicator
             android:id="@+id/preparingView"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:gravity="center_horizontal"
-            android:orientation="vertical">
-
-            <com.google.android.material.progressindicator.CircularProgressIndicator
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:indeterminate="true" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="Đang đọc tài liệu..."
-                android:textAppearance="?attr/textAppearanceBodyMedium"
-                android:textColor="?attr/colorOnSurfaceVariant" />
-        </LinearLayout>
+            android:indeterminate="true" />
     </FrameLayout>
 
-    <!-- AI đang trả lời: bong bóng nhỏ phía trái -->
+    <!-- AI đang trả lời -->
     <TextView
         android:id="@+id/tvTyping"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
+        android:layout_marginHorizontal="20dp"
         android:layout_marginBottom="8dp"
-        android:background="@drawable/bg_bubble_ai"
         android:drawablePadding="8dp"
         android:gravity="center_vertical"
-        android:paddingHorizontal="14dp"
-        android:paddingVertical="8dp"
-        android:text="AI đang trả lời..."
-        android:textAppearance="?attr/textAppearanceBodySmall"
-        android:textColor="?attr/colorOnSurfaceVariant"
+        android:text="AI đang trả lời…"
+        android:textAppearance="@style/TextAppearance.CF.AiQuote"
+        android:textColor="@color/cf_ai_text"
+        android:textSize="15sp"
         android:visibility="gone"
         app:drawableStartCompat="@drawable/ic_ai"
-        app:drawableTint="?attr/colorTertiary" />
+        app:drawableTint="@color/cf_ai_text" />
 
-    <!-- Ô nhập câu hỏi + nút gửi -->
+    <!-- Câu hỏi gợi ý -->
+    <HorizontalScrollView
+        android:id="@+id/suggestionsScroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipToPadding="false"
+        android:paddingHorizontal="20dp"
+        android:paddingBottom="6dp"
+        android:scrollbars="none">
+
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/chipSuggestions"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            app:chipSpacingHorizontal="8dp"
+            app:singleLine="true">
+
+            <com.google.android.material.chip.Chip
+                style="@style/Widget.CF.Chip.Assist"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Tóm tắt các ý chính" />
+
+            <com.google.android.material.chip.Chip
+                style="@style/Widget.CF.Chip.Assist"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Có những mốc thời gian nào?" />
+
+            <com.google.android.material.chip.Chip
+                style="@style/Widget.CF.Chip.Assist"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Liệt kê các con số quan trọng" />
+        </com.google.android.material.chip.ChipGroup>
+    </HorizontalScrollView>
+
+    <!-- Ô nhập câu hỏi + nút gửi tròn -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?attr/colorSurfaceContainer"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="12dp"
-        android:paddingVertical="10dp">
+        android:paddingStart="20dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="12dp">
 
         <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.CloudFolder.SearchField"
+            style="@style/Widget.CF.TextInput.Filled"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            app:boxBackgroundColor="?attr/colorSurfaceContainerHighest">
+            android:layout_weight="1">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/edtQuestion"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="Hỏi về nội dung tài liệu..."
+                android:hint="Hỏi về tài liệu này…"
                 android:inputType="textMultiLine|textCapSentences"
                 android:maxLines="4"
                 android:minHeight="52dp"
-                android:paddingTop="14dp"
-                android:paddingBottom="14dp" />
+                android:paddingHorizontal="18dp"
+                android:paddingVertical="14dp" />
         </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnSend"
-            style="@style/Widget.Material3.Button.IconButton.Filled"
-            android:layout_width="52dp"
-            android:layout_height="52dp"
+            style="@style/Widget.CF.IconButton.Filled"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:layout_marginStart="8dp"
             android:contentDescription="Gửi"
-            android:insetLeft="0dp"
-            android:insetTop="0dp"
-            android:insetRight="0dp"
-            android:insetBottom="0dp"
-            app:icon="@drawable/ic_send"
-            app:iconGravity="textStart"
-            app:iconPadding="0dp" />
+            app:icon="@drawable/ic_arrow_upward" />
     </LinearLayout>
 </LinearLayout>

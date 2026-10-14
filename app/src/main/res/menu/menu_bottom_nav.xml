@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Thanh tab dưới: id mỗi mục trùng id graph lồng của tab (nav_graph.xml) để NavigationUI tự điều hướng
+     và giữ back stack riêng cho từng tab. -->
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/home_graph"
+        android:icon="@drawable/sel_tab_home"
+        android:title="Trang chủ" />
+    <item
+        android:id="@+id/files_graph"
+        android:icon="@drawable/sel_tab_nav_folder"
+        android:title="Tệp" />
+    <item
+        android:id="@+id/shared_graph"
+        android:icon="@drawable/sel_tab_group"
+        android:title="Chia sẻ" />
+    <item
+        android:id="@+id/profile_graph"
+        android:icon="@drawable/sel_tab_person"
+        android:title="Tôi" />
+</menu>

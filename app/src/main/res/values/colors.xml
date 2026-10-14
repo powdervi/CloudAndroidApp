@@ -1,72 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Bảng màu Material 3 (chế độ sáng), sinh từ màu chủ đạo xanh dương #2E5BBA.
-     Chế độ tối nằm ở values-night/colors.xml cùng tên màu. Layout nên dùng ?attr/colorXxx của theme,
-     chỉ dùng trực tiếp @color/... cho màu không có trong theme (màu theo loại file). -->
+<!-- Bảng màu "Trang nhất" (chế độ sáng). Hai màu mực: xanh lam cho mọi thứ bấm được,
+     hồng chỉ dành cho nội dung do AI tạo. Chế độ tối: values-night/colors.xml (cùng tên). -->
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 
-    <color name="md_primary">#2E5BBA</color>
-    <color name="md_on_primary">#FFFFFF</color>
-    <color name="md_primary_container">#DAE2FF</color>
-    <color name="md_on_primary_container">#001946</color>
-    <color name="md_secondary">#575E71</color>
-    <color name="md_on_secondary">#FFFFFF</color>
-    <color name="md_secondary_container">#DBE2F9</color>
-    <color name="md_on_secondary_container">#141B2C</color>
-    <color name="md_tertiary">#7B4E7F</color>
-    <color name="md_on_tertiary">#FFFFFF</color>
-    <color name="md_tertiary_container">#FFD6FD</color>
-    <color name="md_on_tertiary_container">#310937</color>
-    <color name="md_error">#BA1A1A</color>
-    <color name="md_on_error">#FFFFFF</color>
-    <color name="md_error_container">#FFDAD6</color>
-    <color name="md_on_error_container">#410002</color>
-    <color name="md_surface">#FAF9FF</color>
-    <color name="md_on_surface">#1A1B21</color>
-    <color name="md_surface_variant">#E1E2EC</color>
-    <color name="md_on_surface_variant">#44464F</color>
-    <color name="md_outline">#757780</color>
-    <color name="md_outline_variant">#C5C6D0</color>
-    <color name="md_surface_container_lowest">#FFFFFF</color>
-    <color name="md_surface_container_low">#F4F3FA</color>
-    <color name="md_surface_container">#EEEDF4</color>
-    <color name="md_surface_container_high">#E8E7EF</color>
-    <color name="md_surface_container_highest">#E2E2E9</color>
-    <color name="md_surface_dim">#DAD9E0</color>
-    <color name="md_surface_bright">#FAF9FF</color>
-    <color name="md_inverse_surface">#2F3036</color>
-    <color name="md_inverse_on_surface">#F1F0F7</color>
-    <color name="md_inverse_primary">#B1C5FF</color>
+    <!-- Nền và bề mặt -->
+    <color name="cf_bg">#F3F2F2</color>            <!-- nền màn hình -->
+    <color name="cf_surface">#F8F4F4</color>       <!-- bottom nav, bottom sheet, thẻ, dialog -->
+    <color name="cf_surface2">#EAE9E9</color>      <!-- ô tìm kiếm, ô thư mục, skeleton, dòng được chọn -->
+    <color name="cf_surface3">#D7D3D3</color>      <!-- rãnh thanh tiến độ -->
+    <color name="cf_text">#201E1D</color>
+    <color name="cf_text2">#605D5D</color>         <!-- chữ phụ, icon thường -->
+    <color name="cf_line">#D1D0CF</color>          <!-- viền chip, nút viền -->
+    <color name="cf_scrim">#6B201E1D</color>
 
-    <!-- Màu theo loại file: nền nhạt (container) + chữ/icon đậm (on). -->
-    <color name="type_pdf_container">#FFDAD6</color>
-    <color name="type_pdf_on">#A4161A</color>
-    <color name="type_doc_container">#D8E2FF</color>
-    <color name="type_doc_on">#1D4FB0</color>
-    <color name="type_sheet_container">#C9F0D2</color>
-    <color name="type_sheet_on">#146C2E</color>
-    <color name="type_slide_container">#FFDCC2</color>
-    <color name="type_slide_on">#9A4600</color>
-    <color name="type_image_container">#F1DBFF</color>
-    <color name="type_image_on">#7438A8</color>
-    <color name="type_media_container">#FFD9E3</color>
-    <color name="type_media_on">#A2224F</color>
-    <color name="type_archive_container">#F2E1C5</color>
-    <color name="type_archive_on">#6F5317</color>
-    <color name="type_other_container">#E2E2E9</color>
-    <color name="type_other_on">#44464F</color>
-    <color name="folder_container">#FFE08A</color>
-    <color name="folder_on">#7A5900</color>
+    <!-- Mực xanh: thao tác, trạng thái chọn -->
+    <color name="cf_accent">#0088B0</color>
+    <color name="cf_accent_pressed">#1186AC</color>
+    <color name="cf_on_accent">#FFFFFF</color>
+    <color name="cf_accent_fill">#CBEEFF</color>   <!-- tab đang chọn, chip đã chọn, thanh chọn nhiều -->
+    <color name="cf_accent_text">#006786</color>   <!-- chữ trên accent_fill, link -->
 
-    <!-- Biểu đồ thống kê: các màu phân biệt rõ, đủ tương phản trên nền sáng và tối. -->
-    <color name="chart_1">#4A72D9</color>
-    <color name="chart_2">#E0663F</color>
-    <color name="chart_3">#2EA86B</color>
-    <color name="chart_4">#A35BC9</color>
-    <color name="chart_5">#E0A21B</color>
-    <color name="chart_6">#D9487A</color>
-    <color name="chart_7">#5A8D9C</color>
+    <!-- Mực hồng: mọi thứ do AI tạo -->
+    <color name="cf_ai">#D6006C</color>
+    <color name="cf_ai_text">#AA0B56</color>
+    <color name="cf_ai_fill">#FFDEE6</color>
 
-    <color name="splash_background">#2E5BBA</color>
+    <color name="cf_error">#B3261E</color>
+    <color name="cf_on_error">#FFFFFF</color>
+    <color name="cf_snackbar_bg">#201E1D</color>
+    <color name="cf_snackbar_text">#F3F2F2</color>
+    <color name="cf_snackbar_action">#99E0FF</color>
+
+    <!-- Màu theo loại tệp (dùng chung cho hai chế độ: ô nhãn loại tệp và biểu đồ thống kê) -->
+    <color name="type_image">#C2185B</color>
+    <color name="type_video">#EDBB00</color>
+    <color name="type_video_on">#201E1D</color>
+    <color name="type_pdf">#C4321F</color>
+    <color name="type_doc">#0088B0</color>
+    <color name="type_sheet">#2B7A4B</color>
+    <color name="type_text">#7D7979</color>
+    <color name="type_archive">#8A6337</color>
+    <color name="type_other">#9B9797</color>
+    <color name="type_on">#FFFFFF</color>
 </resources>

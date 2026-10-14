@@ -352,6 +352,30 @@ class FirebaseRepository @Inject constructor(
         dao.getFile(fileId)?.toModel() ?: throw RepositoryException("Không tìm thấy file")
     }
 
+    // File bất kỳ mình được xem: thử Room trước (file của mình), không có thì đọc Firestore
+    // (file người khác chia sẻ — Security Rules đánh giá trên chính document này).
+    suspend fun fetchFile(fileId: String): Result<CloudFile> = result {
+        dao.getFile(fileId)?.toModel()
+            ?: firestore.collection("files").document(fileId).get().await().toObject(CloudFile::class.java)
+            ?: throw RepositoryException("Không tìm thấy file")
+    }
+
+    suspend fun getFolder(folderId: String): Result<Folder> = result {
+        dao.getFolder(folderId)?.toModel() ?: throw RepositoryException("Không tìm thấy thư mục")
+    }
+
+    // Toàn bộ thư mục / file (chưa xóa) của mình, cập nhật liên tục: dùng cho trang chủ,
+    // breadcrumb, số mục trong thư mục và thống kê nhanh ở tab Tôi.
+    fun observeAllFolders(): Flow<List<Folder>> = observeLocal { uid ->
+        dao.observeAllFolders(uid).map { rows -> rows.map { it.toModel() } }
+    }
+
+    fun observeAllFiles(): Flow<List<CloudFile>> = observeLocal { uid ->
+        dao.observeAllFiles(uid).map { rows -> rows.map { it.toModel() } }
+    }
+
+    fun currentUserEmail(): String = auth.currentUser?.email.orEmpty()
+
     suspend fun getAllFolders(): Result<List<Folder>> = result {
         dao.getAllFolders(requireUid()).map { it.toModel() }
     }
@@ -582,5 +606,7 @@ class FirebaseRepository @Inject constructor(
 
     companion object {
         const val TRASH_RETENTION_DAYS = 30
+        // Hạn mức hiển thị trên giao diện (gói miễn phí); app không chặn upload khi vượt.
+        const val STORAGE_QUOTA_BYTES = 5L * 1024 * 1024 * 1024
     }
 }

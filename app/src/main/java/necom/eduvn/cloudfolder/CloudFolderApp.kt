@@ -1,7 +1,7 @@
 package necom.eduvn.cloudfolder
 
 import android.app.Application
-import com.google.android.material.color.DynamicColors
+import necom.eduvn.cloudfolder.data.prefs.AppPrefs
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import dagger.hilt.android.HiltAndroidApp
@@ -14,10 +14,12 @@ class CloudFolderApp : Application(), Configuration.Provider {
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
 
+    @Inject lateinit var appPrefs: AppPrefs
+
     override fun onCreate() {
         super.onCreate()
-        // Material You: trên Android 12+ lấy bảng màu theo hình nền của người dùng; máy cũ hơn dùng màu trong colors.xml.
-        DynamicColors.applyToActivitiesIfAvailable(this)
+        // Chế độ sáng/tối người dùng chọn ở tab Tôi (mặc định theo hệ thống).
+        appPrefs.applyTheme()
     }
 
     override val workManagerConfiguration: Configuration

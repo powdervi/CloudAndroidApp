@@ -25,6 +25,9 @@ interface CloudFolderDao {
     @Query("SELECT * FROM folders WHERE ownerId = :ownerId AND isDeleted = 0")
     suspend fun getAllFolders(ownerId: String): List<FolderEntity>
 
+    @Query("SELECT * FROM folders WHERE ownerId = :ownerId AND isDeleted = 0")
+    fun observeAllFolders(ownerId: String): Flow<List<FolderEntity>>
+
     // Chỉ các mục người dùng CHỦ ĐỘNG xóa (deletedAt > 0), không gồm con cháu bị kéo theo.
     @Query("SELECT * FROM folders WHERE ownerId = :ownerId AND isDeleted = 1 AND deletedAt > 0 ORDER BY deletedAt DESC")
     fun observeTrashedFolders(ownerId: String): Flow<List<FolderEntity>>
@@ -56,6 +59,9 @@ interface CloudFolderDao {
 
     @Query("SELECT * FROM files WHERE ownerId = :ownerId AND isDeleted = 0")
     suspend fun getAllFiles(ownerId: String): List<FileEntity>
+
+    @Query("SELECT * FROM files WHERE ownerId = :ownerId AND isDeleted = 0 ORDER BY createdAt DESC")
+    fun observeAllFiles(ownerId: String): Flow<List<FileEntity>>
 
     @Query("SELECT * FROM files WHERE ownerId = :ownerId AND isDeleted = 1 AND deletedAt > 0 ORDER BY deletedAt DESC")
     fun observeTrashedFiles(ownerId: String): Flow<List<FileEntity>>

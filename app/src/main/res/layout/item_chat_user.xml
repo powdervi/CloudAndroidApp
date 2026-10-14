@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Câu hỏi của người dùng: bong bóng màu primary bên phải -->
+<!-- Câu hỏi của người dùng: bong bóng xanh nhạt bên phải. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:paddingVertical="4dp"
-    android:paddingStart="64dp"
-    android:paddingEnd="12dp">
+    android:paddingStart="72dp"
+    android:paddingTop="7dp"
+    android:paddingEnd="20dp"
+    android:paddingBottom="7dp">
 
     <TextView
         android:id="@+id/tvMessage"
@@ -14,9 +15,8 @@
         android:layout_gravity="end"
         android:background="@drawable/bg_bubble_user"
         android:lineSpacingExtra="2dp"
-        android:paddingHorizontal="16dp"
+        android:paddingHorizontal="14dp"
         android:paddingVertical="10dp"
-        android:textAppearance="?attr/textAppearanceBodyMedium"
-        android:textColor="?attr/colorOnPrimary"
+        android:textAppearance="?attr/textAppearanceBodyLarge"
         android:textIsSelectable="true" />
 </FrameLayout>

@@ -1,65 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Bảng màu Material 3 cho chế độ tối (cùng tên với values/colors.xml). -->
+<!-- Bảng màu "Trang nhất" chế độ tối (cùng tên với values/colors.xml). -->
 <resources>
-    <color name="md_primary">#B1C5FF</color>
-    <color name="md_on_primary">#002C71</color>
-    <color name="md_primary_container">#12439E</color>
-    <color name="md_on_primary_container">#DAE2FF</color>
-    <color name="md_secondary">#BFC6DC</color>
-    <color name="md_on_secondary">#293041</color>
-    <color name="md_secondary_container">#3F4759</color>
-    <color name="md_on_secondary_container">#DBE2F9</color>
-    <color name="md_tertiary">#ECB4EE</color>
-    <color name="md_on_tertiary">#48204E</color>
-    <color name="md_tertiary_container">#613766</color>
-    <color name="md_on_tertiary_container">#FFD6FD</color>
-    <color name="md_error">#FFB4AB</color>
-    <color name="md_on_error">#690005</color>
-    <color name="md_error_container">#93000A</color>
-    <color name="md_on_error_container">#FFDAD6</color>
-    <color name="md_surface">#121318</color>
-    <color name="md_on_surface">#E2E2E9</color>
-    <color name="md_surface_variant">#44464F</color>
-    <color name="md_on_surface_variant">#C5C6D0</color>
-    <color name="md_outline">#8F9099</color>
-    <color name="md_outline_variant">#44464F</color>
-    <color name="md_surface_container_lowest">#0D0E13</color>
-    <color name="md_surface_container_low">#1A1B21</color>
-    <color name="md_surface_container">#1E1F25</color>
-    <color name="md_surface_container_high">#282A2F</color>
-    <color name="md_surface_container_highest">#33353A</color>
-    <color name="md_surface_dim">#121318</color>
-    <color name="md_surface_bright">#38393F</color>
-    <color name="md_inverse_surface">#E2E2E9</color>
-    <color name="md_inverse_on_surface">#2F3036</color>
-    <color name="md_inverse_primary">#2E5BBA</color>
+    <color name="cf_bg">#171615</color>
+    <color name="cf_surface">#211F1E</color>
+    <color name="cf_surface2">#2D2B2B</color>
+    <color name="cf_surface3">#444141</color>
+    <color name="cf_text">#F3F2F2</color>
+    <color name="cf_text2">#BAB6B6</color>
+    <color name="cf_line">#3A3837</color>
+    <color name="cf_scrim">#9E000000</color>
 
-    <color name="type_pdf_container">#5C1416</color>
-    <color name="type_pdf_on">#FFB4AB</color>
-    <color name="type_doc_container">#1B3A75</color>
-    <color name="type_doc_on">#B1C5FF</color>
-    <color name="type_sheet_container">#0F4A23</color>
-    <color name="type_sheet_on">#8FD8A2</color>
-    <color name="type_slide_container">#5A2C05</color>
-    <color name="type_slide_on">#FFB783</color>
-    <color name="type_image_container">#4A2369</color>
-    <color name="type_image_on">#E2B6FF</color>
-    <color name="type_media_container">#5E1530</color>
-    <color name="type_media_on">#FFB1C6</color>
-    <color name="type_archive_container">#4A3A12</color>
-    <color name="type_archive_on">#E8CB8E</color>
-    <color name="type_other_container">#33353A</color>
-    <color name="type_other_on">#C5C6D0</color>
-    <color name="folder_container">#5A4300</color>
-    <color name="folder_on">#FFDF92</color>
+    <color name="cf_accent">#62C5EE</color>
+    <color name="cf_accent_pressed">#38A6CF</color>
+    <color name="cf_on_accent">#0A303E</color>
+    <color name="cf_accent_fill">#0A303E</color>
+    <color name="cf_accent_text">#99E0FF</color>
 
-    <color name="chart_1">#8CA9FF</color>
-    <color name="chart_2">#FF9670</color>
-    <color name="chart_3">#5FD394</color>
-    <color name="chart_4">#D49BF2</color>
-    <color name="chart_5">#F5C451</color>
-    <color name="chart_6">#FF85AE</color>
-    <color name="chart_7">#8BC2D1</color>
+    <color name="cf_ai">#FF90B1</color>
+    <color name="cf_ai_text">#FFC0D0</color>
+    <color name="cf_ai_fill">#4B1528</color>
 
-    <color name="splash_background">#121318</color>
+    <color name="cf_error">#FFB4AB</color>
+    <color name="cf_on_error">#690005</color>
+    <color name="cf_snackbar_bg">#F3F2F2</color>
+    <color name="cf_snackbar_text">#201E1D</color>
+    <color name="cf_snackbar_action">#006786</color>
 </resources>

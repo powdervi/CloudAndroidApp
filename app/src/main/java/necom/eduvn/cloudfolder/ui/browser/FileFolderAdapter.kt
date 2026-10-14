@@ -3,53 +3,56 @@ package necom.eduvn.cloudfolder.ui.browser
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.content.ContextCompat
+import androidx.core.widget.ImageViewCompat
 import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import coil.load
 import necom.eduvn.cloudfolder.R
-import necom.eduvn.cloudfolder.ui.common.showWithIcons
 import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Folder
 import necom.eduvn.cloudfolder.databinding.ItemFileBinding
+import necom.eduvn.cloudfolder.databinding.ItemFileGridBinding
 import necom.eduvn.cloudfolder.databinding.ItemFolderBinding
+import necom.eduvn.cloudfolder.databinding.ItemFolderGridBinding
 import necom.eduvn.cloudfolder.ui.common.FileVisuals
 import necom.eduvn.cloudfolder.util.FormatUtils
 
+// Danh sách thư mục + tệp dùng chung (Tệp, Chia sẻ, kết quả tìm kiếm). Hai chế độ hiển thị:
+// danh sách (dòng 64dp) và lưới 2 cột (thư mục là thanh ngắn, tệp là thẻ có ảnh xem trước).
 class FileFolderAdapter(
-    private val onFolderClick: (Folder) -> Unit,
-    private val onFileClick: (CloudFile) -> Unit,
-    private val onFileEdit: (CloudFile) -> Unit,
-    private val onFileDelete: (CloudFile) -> Unit,
-    private val onFileDownload: (CloudFile) -> Unit,
-    private val onFolderEdit: (Folder) -> Unit = {},
-    private val onFolderDelete: (Folder) -> Unit = {},
-    private val onFileSummarize: (CloudFile) -> Unit = {},
-    private val onFileAskAi: (CloudFile) -> Unit = {},
-    private val onItemMove: (FileFolderItem) -> Unit,
-    private val onItemShare: (FileFolderItem) -> Unit = {},
-    // Chế độ chỉ xem (mục được người khác chia sẻ): ẩn nút menu thao tác.
-    private val readOnly: Boolean = false,
-    // Thay dòng phụ mặc định (ngày tạo / ngày + dung lượng); trả null để giữ mặc định.
-    private val subtitleFor: ((FileFolderItem) -> String?)? = null,
+    private val onOpen: (FileFolderItem) -> Unit,
+    // Nút ⋮ mở bảng thao tác; null = ẩn nút.
+    private val onMenu: ((FileFolderItem) -> Unit)? = null,
     // Bật chế độ chọn nhiều: nhấn giữ để chọn, khi đang chọn thì chạm để chọn/bỏ chọn. null = tắt.
-    private val onToggleSelect: ((FileFolderItem) -> Unit)? = null
+    private val onToggleSelect: ((FileFolderItem) -> Unit)? = null,
+    // Dòng phụ tùy biến (ví dụ "Từ: email" ở tab Chia sẻ); null = mặc định.
+    private val metaFor: ((FileFolderItem) -> String?)? = null,
+    // Nhãn nhỏ cạnh dòng phụ: mặc định "Đã chia sẻ" nếu mục đang được chia sẻ cho người khác.
+    private val tagFor: ((FileFolderItem) -> String?)? = null
 ) : ListAdapter<FileFolderItem, RecyclerView.ViewHolder>(Diff) {
 
     object Diff : DiffUtil.ItemCallback<FileFolderItem>() {
-        override fun areItemsTheSame(oldItem: FileFolderItem, newItem: FileFolderItem): Boolean {
-            return when {
-                oldItem is FileFolderItem.FolderItem && newItem is FileFolderItem.FolderItem ->
-                    oldItem.folder.id == newItem.folder.id
-                oldItem is FileFolderItem.FileItem && newItem is FileFolderItem.FileItem ->
-                    oldItem.file.id == newItem.file.id
-                else -> false
-            }
+        override fun areItemsTheSame(oldItem: FileFolderItem, newItem: FileFolderItem) = oldItem.key == newItem.key
+        override fun areContentsTheSame(oldItem: FileFolderItem, newItem: FileFolderItem) = oldItem == newItem
+    }
+
+    // Số mục trực tiếp trong mỗi thư mục (theo id), để hiện "3 mục · 12/10/2026".
+    var folderCounts: Map<String, Int> = emptyMap()
+        set(value) {
+            if (field == value) return
+            field = value
+            notifyItemRangeChanged(0, itemCount)
         }
 
-        override fun areContentsTheSame(oldItem: FileFolderItem, newItem: FileFolderItem): Boolean {
-            return oldItem == newItem
+    var gridMode: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            notifyDataSetChanged()
         }
-    }
 
     private var selectedKeys: Set<String> = emptySet()
     private val isSelecting: Boolean get() = selectedKeys.isNotEmpty()
@@ -57,63 +60,67 @@ class FileFolderAdapter(
     // Chỉ vẽ lại trạng thái chọn (payload), không bind lại toàn bộ dòng.
     fun setSelection(keys: Set<String>) {
         if (keys == selectedKeys) return
+        val modeChanged = keys.isEmpty() != selectedKeys.isEmpty()
         selectedKeys = keys
-        notifyItemRangeChanged(0, itemCount, PAYLOAD_SELECTION)
+        notifyItemRangeChanged(0, itemCount, if (modeChanged) null else PAYLOAD_SELECTION)
     }
 
-    override fun getItemViewType(position: Int): Int {
-        return when (getItem(position)) {
-            is FileFolderItem.FolderItem -> VIEW_TYPE_FOLDER
-            is FileFolderItem.FileItem -> VIEW_TYPE_FILE
-        }
+    // Lưới 2 cột: mọi mục chiếm 1 ô.
+    fun spanSizeLookup() = object : GridLayoutManager.SpanSizeLookup() {
+        override fun getSpanSize(position: Int) = 1
+    }
+
+    override fun getItemViewType(position: Int): Int = when (getItem(position)) {
+        is FileFolderItem.FolderItem -> if (gridMode) TYPE_FOLDER_GRID else TYPE_FOLDER
+        is FileFolderItem.FileItem -> if (gridMode) TYPE_FILE_GRID else TYPE_FILE
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+        val inflater = LayoutInflater.from(parent.context)
         return when (viewType) {
-            VIEW_TYPE_FOLDER -> {
-                val binding = ItemFolderBinding.inflate(
-                    LayoutInflater.from(parent.context),
-                    parent,
-                    false
-                )
-                FolderViewHolder(binding)
-            }
-            VIEW_TYPE_FILE -> {
-                val binding = ItemFileBinding.inflate(
-                    LayoutInflater.from(parent.context),
-                    parent,
-                    false
-                )
-                FileViewHolder(binding)
-            }
-            else -> throw IllegalArgumentException("Unknown view type: $viewType")
+            TYPE_FOLDER -> FolderHolder(ItemFolderBinding.inflate(inflater, parent, false))
+            TYPE_FILE -> FileHolder(ItemFileBinding.inflate(inflater, parent, false))
+            TYPE_FOLDER_GRID -> FolderGridHolder(ItemFolderGridBinding.inflate(inflater, parent, false))
+            else -> FileGridHolder(ItemFileGridBinding.inflate(inflater, parent, false))
         }
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
-        when (val item = getItem(position)) {
-            is FileFolderItem.FolderItem -> (holder as FolderViewHolder).bind(item.folder)
-            is FileFolderItem.FileItem -> (holder as FileViewHolder).bind(item.file)
+        val item = getItem(position)
+        when (holder) {
+            is FolderHolder -> holder.bind((item as FileFolderItem.FolderItem).folder)
+            is FileHolder -> holder.bind((item as FileFolderItem.FileItem).file)
+            is FolderGridHolder -> holder.bind((item as FileFolderItem.FolderItem).folder)
+            is FileGridHolder -> holder.bind((item as FileFolderItem.FileItem).file)
         }
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
         if (PAYLOAD_SELECTION !in payloads) return onBindViewHolder(holder, position)
-        val item = getItem(position)
-        when (holder) {
-            is FolderViewHolder -> holder.bindSelection(item)
-            is FileViewHolder -> holder.bindSelection(item)
-        }
+        (holder as? Selectable)?.bindSelection(getItem(position))
     }
 
-    private fun bindSelection(root: View, menu: View, check: View, item: FileFolderItem) {
-        root.isActivated = item.key in selectedKeys
-        check.visibility = if (root.isActivated) View.VISIBLE else View.GONE
-        menu.visibility = if (readOnly || isSelecting) ViewGroup.GONE else ViewGroup.VISIBLE
+    private interface Selectable {
+        fun bindSelection(item: FileFolderItem)
     }
 
-    private fun bindClicks(root: View, item: FileFolderItem, open: () -> Unit) {
-        root.setOnClickListener { if (isSelecting) onToggleSelect?.invoke(item) else open() }
+    // Nhãn mặc định: mục của mình đang chia sẻ cho người khác.
+    private fun tag(item: FileFolderItem): String? = tagFor?.invoke(item) ?: when (item) {
+        is FileFolderItem.FolderItem -> "Đã chia sẻ".takeIf { item.folder.sharedWith.isNotEmpty() && tagFor == null }
+        is FileFolderItem.FileItem -> "Đã chia sẻ".takeIf { item.file.sharedWith.isNotEmpty() && tagFor == null }
+    }
+
+    private fun folderMeta(folder: Folder): String {
+        val date = FormatUtils.formatFullDate(folder.createdAt)
+        val count = folderCounts[folder.id] ?: return date
+        return "$count mục · $date"
+    }
+
+    private fun fileMeta(file: CloudFile) =
+        "${FormatUtils.shortSize(file.sizeBytes)} · ${FormatUtils.formatFullDate(file.createdAt)}"
+
+    private fun bindClicks(root: View, item: FileFolderItem) {
+        root.setOnClickListener { if (isSelecting) onToggleSelect?.invoke(item) else onOpen(item) }
         root.setOnLongClickListener {
             val toggle = onToggleSelect ?: return@setOnLongClickListener false
             toggle(item)
@@ -121,126 +128,125 @@ class FileFolderAdapter(
         }
     }
 
-    inner class FolderViewHolder(private val binding: ItemFolderBinding) :
-        RecyclerView.ViewHolder(binding.root) {
+    private fun bindMenu(button: View, item: FileFolderItem) {
+        button.visibility = if (onMenu == null || isSelecting) View.GONE else View.VISIBLE
+        button.setOnClickListener { onMenu?.invoke(item) }
+    }
 
-        fun bindSelection(item: FileFolderItem) = this@FileFolderAdapter.bindSelection(binding.root, binding.btnMenu, binding.imgSelected, item)
+    // Dòng danh sách: ô chọn hiện khi đang chọn nhiều, dòng được chọn có nền surfaceVariant.
+    private fun bindListSelection(root: View, check: android.widget.ImageView, menu: View, item: FileFolderItem) {
+        val selected = item.key in selectedKeys
+        root.isActivated = selected
+        check.visibility = if (isSelecting) View.VISIBLE else View.GONE
+        check.setImageResource(if (selected) R.drawable.ic_check_box else R.drawable.ic_check_box_blank)
+        ImageViewCompat.setImageTintList(
+            check,
+            ContextCompat.getColorStateList(check.context, if (selected) R.color.cf_accent else R.color.cf_text2)
+        )
+        menu.visibility = if (onMenu == null || isSelecting) View.GONE else View.VISIBLE
+    }
+
+    private fun bindTag(tagView: android.widget.TextView, item: FileFolderItem) {
+        val text = tag(item)
+        tagView.visibility = if (text == null) View.GONE else View.VISIBLE
+        tagView.text = text
+    }
+
+    inner class FolderHolder(private val b: ItemFolderBinding) : RecyclerView.ViewHolder(b.root), Selectable {
+        override fun bindSelection(item: FileFolderItem) = bindListSelection(b.root, b.imgCheck, b.btnMenu, item)
 
         fun bind(folder: Folder) {
-            binding.tvName.text = folder.name
-            binding.tvDate.text = subtitleFor?.invoke(FileFolderItem.FolderItem(folder)) ?: FormatUtils.formatDate(folder.createdAt)
-            bindSelection(FileFolderItem.FolderItem(folder))
-            bindClicks(binding.root, FileFolderItem.FolderItem(folder)) { onFolderClick(folder) }
-
-            binding.btnMenu.setOnClickListener { view ->
-                val popup = android.widget.PopupMenu(view.context, view)
-                popup.menuInflater.inflate(R.menu.menu_folder, popup.menu)
-
-                // --- THÊM DÒNG NÀY: Chèn nút Di chuyển vào menu ---
-                // ID 999, Order 3 (hiện sau nút Xóa)
-                popup.menu.add(0, 999, 3, "Di chuyển").setIcon(R.drawable.ic_move)
-                popup.menu.add(0, MENU_SHARE, 4, "Chia sẻ").setIcon(R.drawable.ic_share)
-                // ------------------------------------------------
-
-                popup.setOnMenuItemClickListener { menuItem ->
-                    when (menuItem.itemId) {
-                        R.id.action_edit -> {
-                            onFolderEdit(folder)
-                            true
-                        }
-                        R.id.action_delete -> {
-                            onFolderDelete(folder)
-                            true
-                        }
-                        // --- THÊM CASE NÀY: Xử lý khi bấm Di chuyển ---
-                        999 -> {
-                            onItemMove(FileFolderItem.FolderItem(folder))
-                            true
-                        }
-                        MENU_SHARE -> {
-                            onItemShare(FileFolderItem.FolderItem(folder))
-                            true
-                        }
-                        // ----------------------------------------------
-                        else -> false
-                    }
-                }
-                popup.showWithIcons()
-            }
+            val item = FileFolderItem.FolderItem(folder)
+            b.tvName.text = folder.name
+            b.tvMeta.text = metaFor?.invoke(item) ?: folderMeta(folder)
+            b.imgFolder.setImageResource(if (folder.sharedWith.isNotEmpty()) R.drawable.ic_folder_shared else R.drawable.ic_folder)
+            bindTag(b.tvTag, item)
+            b.btnRestore.visibility = View.GONE
+            bindClicks(b.root, item)
+            bindMenu(b.btnMenu, item)
+            bindSelection(item)
         }
     }
-    inner class FileViewHolder(private val binding: ItemFileBinding) :
-        RecyclerView.ViewHolder(binding.root) {
 
-        fun bindSelection(item: FileFolderItem) = this@FileFolderAdapter.bindSelection(binding.root, binding.btnMenu, binding.imgSelected, item)
+    inner class FileHolder(private val b: ItemFileBinding) : RecyclerView.ViewHolder(b.root), Selectable {
+        override fun bindSelection(item: FileFolderItem) = bindListSelection(b.root, b.imgCheck, b.btnMenu, item)
 
         fun bind(file: CloudFile) {
-            binding.tvName.text = file.name
-            val date = FormatUtils.formatDate(file.createdAt)
-            val size = FormatUtils.readableSize(file.sizeBytes)
-            binding.tvMeta.text = subtitleFor?.invoke(FileFolderItem.FileItem(file)) ?: "$date · $size"
-            bindSelection(FileFolderItem.FileItem(file))
+            val item = FileFolderItem.FileItem(file)
+            b.tvName.text = file.name
+            b.tvMeta.text = metaFor?.invoke(item) ?: fileMeta(file)
+            FileVisuals.bindPreview(b.imgThumbnail, b.tvType, file)
+            bindTag(b.tvTag, item)
+            b.btnRestore.visibility = View.GONE
+            bindClicks(b.root, item)
+            bindMenu(b.btnMenu, item)
+            bindSelection(item)
+        }
+    }
 
-            FileVisuals.bindFileIcon(binding, file)
+    inner class FolderGridHolder(private val b: ItemFolderGridBinding) : RecyclerView.ViewHolder(b.root), Selectable {
+        override fun bindSelection(item: FileFolderItem) {
+            val selected = item.key in selectedKeys
+            b.card.isChecked = selected
+            b.card.strokeWidth = if (selected) b.root.resources.getDimensionPixelSize(R.dimen.cf_selected_stroke) else 0
+        }
 
-            bindClicks(binding.root, FileFolderItem.FileItem(file)) { onFileClick(file) }
-
-            binding.btnMenu.setOnClickListener { view ->
-                val popup = android.widget.PopupMenu(view.context, view)
-                popup.menuInflater.inflate(R.menu.menu_file, popup.menu)
-
-                // --- THÊM DÒNG NÀY: Chèn nút Di chuyển vào menu ---
-                popup.menu.add(0, 999, 4, "Di chuyển").setIcon(R.drawable.ic_move)
-                popup.menu.add(0, MENU_ASK_AI, 4, "Hỏi AI về tài liệu").setIcon(R.drawable.ic_chat)
-                popup.menu.add(0, MENU_SHARE, 5, "Chia sẻ").setIcon(R.drawable.ic_share)
-                // ------------------------------------------------
-
-                popup.setOnMenuItemClickListener { menuItem ->
-                    when (menuItem.itemId) {
-                        R.id.action_edit -> {
-                            onFileEdit(file)
-                            true
-                        }
-                        R.id.action_download -> {
-                            onFileDownload(file)
-                            true
-                        }
-                        R.id.action_delete -> {
-                            onFileDelete(file)
-                            true
-                        }
-                        R.id.action_summarize -> {
-                            onFileSummarize(file)
-                            true
-                        }
-                        // --- THÊM CASE NÀY: Xử lý khi bấm Di chuyển ---
-                        999 -> {
-                            onItemMove(FileFolderItem.FileItem(file))
-                            true
-                        }
-                        MENU_SHARE -> {
-                            onItemShare(FileFolderItem.FileItem(file))
-                            true
-                        }
-                        MENU_ASK_AI -> {
-                            onFileAskAi(file)
-                            true
-                        }
-                        // ----------------------------------------------
-                        else -> false
-                    }
-                }
-                popup.showWithIcons()
+        fun bind(folder: Folder) {
+            val item = FileFolderItem.FolderItem(folder)
+            b.tvName.text = folder.name
+            b.imgFolder.setImageResource(if (folder.sharedWith.isNotEmpty()) R.drawable.ic_folder_shared else R.drawable.ic_folder)
+            bindClicks(b.card, item)
+            b.card.setOnLongClickListener {
+                onToggleSelect?.invoke(item)
+                onToggleSelect != null
             }
+            bindSelection(item)
+        }
+    }
+
+    inner class FileGridHolder(private val b: ItemFileGridBinding) : RecyclerView.ViewHolder(b.root), Selectable {
+        override fun bindSelection(item: FileFolderItem) {
+            val selected = item.key in selectedKeys
+            b.card.isChecked = selected
+            b.card.strokeWidth = if (selected) b.root.resources.getDimensionPixelSize(R.dimen.cf_selected_stroke)
+            else b.root.resources.getDimensionPixelSize(R.dimen.cf_card_stroke)
+            b.btnMenu.visibility = if (onMenu == null || isSelecting) View.GONE else View.VISIBLE
+        }
+
+        fun bind(file: CloudFile) {
+            val item = FileFolderItem.FileItem(file)
+            b.tvName.text = file.name
+            b.tvMeta.text = metaFor?.invoke(item) ?: FormatUtils.shortSize(file.sizeBytes)
+            val kind = FileVisuals.kindOf(file.name, file.mimeType)
+            b.tvType.text = FileVisuals.abbreviation(file.name, file.mimeType)
+            b.tvType.setBackgroundColor(ContextCompat.getColor(b.root.context, kind.color))
+            b.tvType.setTextColor(ContextCompat.getColor(b.root.context, kind.onColor))
+            b.imgPlay.visibility = if (kind == FileVisuals.Kind.VIDEO) View.VISIBLE else View.GONE
+            if (kind == FileVisuals.Kind.VIDEO) b.tvType.text = ""
+            if (FileVisuals.isImage(file)) {
+                b.imgThumbnail.visibility = View.VISIBLE
+                b.imgThumbnail.load(file.downloadUrl) {
+                    crossfade(true)
+                    listener(onError = { _, _ -> b.imgThumbnail.visibility = View.GONE })
+                }
+            } else {
+                b.imgThumbnail.visibility = View.GONE
+            }
+            bindClicks(b.card, item)
+            b.card.setOnLongClickListener {
+                onToggleSelect?.invoke(item)
+                onToggleSelect != null
+            }
+            bindMenu(b.btnMenu, item)
+            bindSelection(item)
         }
     }
 
     companion object {
-        private const val VIEW_TYPE_FOLDER = 0
-        private const val VIEW_TYPE_FILE = 1
-        private const val MENU_SHARE = 998
-        private const val MENU_ASK_AI = 997
+        private const val TYPE_FOLDER = 0
+        private const val TYPE_FILE = 1
+        private const val TYPE_FOLDER_GRID = 2
+        private const val TYPE_FILE_GRID = 3
         private const val PAYLOAD_SELECTION = "selection"
     }
 }
-

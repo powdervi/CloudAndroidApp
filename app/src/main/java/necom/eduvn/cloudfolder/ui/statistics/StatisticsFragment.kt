@@ -1,45 +1,41 @@
 package necom.eduvn.cloudfolder.ui.statistics
 
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.Bundle
+import android.text.SpannableString
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
-import android.widget.Toast
+import androidx.core.content.ContextCompat
+import androidx.core.content.res.ResourcesCompat
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
+import com.github.mikephil.charting.animation.Easing
 import com.github.mikephil.charting.data.PieData
 import com.github.mikephil.charting.data.PieDataSet
 import com.github.mikephil.charting.data.PieEntry
-import necom.eduvn.cloudfolder.R
-import necom.eduvn.cloudfolder.databinding.FragmentStatisticsBinding
-import necom.eduvn.cloudfolder.util.FormatUtils
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
+import necom.eduvn.cloudfolder.R
+import necom.eduvn.cloudfolder.data.FirebaseRepository
+import necom.eduvn.cloudfolder.databinding.FragmentStatisticsBinding
 import necom.eduvn.cloudfolder.ui.common.Motion
-import android.content.res.ColorStateList
-import android.text.SpannableString
-import android.text.style.ForegroundColorSpan
-import android.text.style.RelativeSizeSpan
-import androidx.core.content.ContextCompat
-import androidx.core.content.res.ResourcesCompat
-import androidx.core.graphics.ColorUtils
-import com.github.mikephil.charting.animation.Easing
-import com.google.android.material.color.MaterialColors
-import com.google.android.material.progressindicator.LinearProgressIndicator
+import necom.eduvn.cloudfolder.ui.common.showSnackbar
+import necom.eduvn.cloudfolder.util.FormatUtils
 
+// Thống kê dung lượng: số lớn ở trên, biểu đồ tròn (MPAndroidChart, có lỗ giữa) theo số tệp mỗi loại,
+// chú giải là danh sách riêng bên dưới (tắt legend của thư viện).
 @AndroidEntryPoint
 class StatisticsFragment : Fragment() {
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        Motion.sharedAxisX(this)
-    }
 
     private var _binding: FragmentStatisticsBinding? = null
     private val binding get() = _binding!!
@@ -48,11 +44,12 @@ class StatisticsFragment : Fragment() {
     // Vẽ biểu đồ một lần cho mỗi bộ số liệu, tránh chạy lại animation khi view được dựng lại.
     private var renderedStatistics: Statistics? = null
 
-    override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Motion.sharedAxisX(this)
+    }
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentStatisticsBinding.inflate(inflater, container, false)
         return binding.root
     }
@@ -60,111 +57,98 @@ class StatisticsFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         renderedStatistics = null
-        binding.btnBack.setOnClickListener {
-            findNavController().popBackStack()
-        }
+        binding.btnBack.setOnClickListener { findNavController().popBackStack() }
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { viewModel.uiState.collect(::render) }
-                launch {
-                    viewModel.errors.collect {
-                        Toast.makeText(requireContext(), it.asString(requireContext()), Toast.LENGTH_LONG).show()
-                    }
-                }
+                launch { viewModel.errors.collect { showSnackbar(it.asString(requireContext())) } }
             }
         }
     }
 
     private fun render(state: StatisticsUiState) {
-        binding.progressBar.visibility = if (state.isLoading) View.VISIBLE else View.GONE
+        binding.progressBar.isVisible = state.isLoading
         val stats = state.statistics ?: return
         if (stats == renderedStatistics) return
         renderedStatistics = stats
 
-        binding.tvTotalSize.text = FormatUtils.readableSize(stats.totalSizeBytes)
+        val quota = FirebaseRepository.STORAGE_QUOTA_BYTES
+        binding.tvTotalSize.text = FormatUtils.shortSize(stats.totalSizeBytes)
+        binding.tvQuota.text = "đã dùng trên ${FormatUtils.shortSize(quota)}"
+        val permille = (stats.totalSizeBytes * 1000 / quota).toInt()
+        binding.progressStorage.setProgressCompat(if (stats.totalSizeBytes > 0) permille.coerceAtLeast(8) else 0, true)
         binding.tvTotalFiles.text = stats.fileCount.toString()
         binding.tvTotalFolders.text = stats.folderCount.toString()
         setupPieChart(stats)
-        displayDetailedStats(stats.byType, stats.totalSizeBytes)
+        displayLegend(stats.byType)
     }
 
-    // Màu cố định cho từng loại file, dùng chung cho lát biểu đồ và chấm màu ở danh sách chi tiết.
+    // Màu theo loại tệp (cùng bảng màu với ô loại tệp trong danh sách).
     private fun colorFor(type: String): Int = ContextCompat.getColor(
         requireContext(),
         when (type) {
-            "Hình ảnh" -> R.color.chart_1
-            "Video" -> R.color.chart_2
-            "PDF" -> R.color.chart_3
-            "Tài liệu" -> R.color.chart_4
-            "Nén" -> R.color.chart_5
-            "Văn bản" -> R.color.chart_6
-            else -> R.color.chart_7
+            "Hình ảnh" -> R.color.type_image
+            "Video" -> R.color.type_video
+            "PDF" -> R.color.type_pdf
+            "Tài liệu" -> R.color.type_doc
+            "Văn bản" -> R.color.type_text
+            "Nén" -> R.color.type_archive
+            else -> R.color.type_other
         }
     )
 
-    // Biểu đồ donut: lỗ giữa hiện tổng dung lượng, không vẽ nhãn trên lát (đã có danh sách chi tiết bên dưới).
+    // Biểu đồ tròn theo số tệp mỗi loại; giữa vòng ghi tổng số tệp.
     private fun setupPieChart(stats: Statistics) {
-        if (stats.totalSizeBytes == 0L) {
-            binding.pieChart.visibility = View.GONE
-            binding.tvNoData.visibility = View.VISIBLE
+        val withFiles = stats.byType.filter { it.fileCount > 0 }
+        if (withFiles.isEmpty()) {
+            binding.pieChart.isVisible = false
+            binding.tvNoData.isVisible = true
             return
         }
-        binding.pieChart.visibility = View.VISIBLE
-        binding.tvNoData.visibility = View.GONE
+        binding.pieChart.isVisible = true
+        binding.tvNoData.isVisible = false
 
-        val entries = stats.byType.map { PieEntry(it.sizeBytes.toFloat() / stats.totalSizeBytes * 100f, it.type) }
-        val dataSet = PieDataSet(entries, "").apply {
-            colors = stats.byType.map { colorFor(it.type) }
+        val dataSet = PieDataSet(withFiles.map { PieEntry(it.fileCount.toFloat(), it.type) }, "").apply {
+            colors = withFiles.map { colorFor(it.type) }
             setDrawValues(false)
-            sliceSpace = 3f
+            sliceSpace = 2f
             selectionShift = 6f
         }
-        val onSurface = MaterialColors.getColor(binding.pieChart, com.google.android.material.R.attr.colorOnSurface)
-        val onSurfaceVariant = MaterialColors.getColor(binding.pieChart, com.google.android.material.R.attr.colorOnSurfaceVariant)
-
+        val text = ContextCompat.getColor(requireContext(), R.color.cf_text)
+        val text2 = ContextCompat.getColor(requireContext(), R.color.cf_text2)
         binding.pieChart.apply {
             data = PieData(dataSet)
             description.isEnabled = false
             legend.isEnabled = false
             setDrawEntryLabels(false)
-            setUsePercentValues(true)
             isDrawHoleEnabled = true
-            holeRadius = 70f
+            holeRadius = 62f
             transparentCircleRadius = 0f
             setHoleColor(Color.TRANSPARENT)
-            setCenterTextTypeface(ResourcesCompat.getFont(requireContext(), R.font.be_vietnam_pro_semibold))
-            centerText = SpannableString("${FormatUtils.readableSize(stats.totalSizeBytes)}\nđã sử dụng").apply {
+            setCenterTextTypeface(ResourcesCompat.getFont(requireContext(), R.font.source_serif_semibold))
+            centerText = SpannableString("${stats.fileCount}\ntệp").apply {
                 val split = indexOf('\n')
-                setSpan(RelativeSizeSpan(1.5f), 0, split, 0)
-                setSpan(ForegroundColorSpan(onSurface), 0, split, 0)
-                setSpan(ForegroundColorSpan(onSurfaceVariant), split, length, 0)
+                setSpan(RelativeSizeSpan(1.7f), 0, split, 0)
+                setSpan(ForegroundColorSpan(text), 0, split, 0)
+                setSpan(ForegroundColorSpan(text2), split, length, 0)
             }
-            setCenterTextSize(13f)
-            animateY(900, Easing.EaseInOutCubic)
+            setCenterTextSize(14f)
+            isRotationEnabled = false
+            animateY(800, Easing.EaseInOutCubic)
             invalidate()
         }
     }
 
-    private fun displayDetailedStats(byType: List<TypeStat>, totalSizeBytes: Long) {
-        val statsContainer = binding.statsContainer
-        statsContainer.removeAllViews()
-
-        byType.forEach { stat ->
-            val statView = LayoutInflater.from(requireContext())
-                .inflate(R.layout.item_stat_detail, statsContainer, false)
-            val color = colorFor(stat.type)
-            statView.findViewById<View>(R.id.viewDot).backgroundTintList = ColorStateList.valueOf(color)
-            statView.findViewById<TextView>(R.id.tvType).text = stat.type
-            statView.findViewById<TextView>(R.id.tvSize).text = FormatUtils.readableSize(stat.sizeBytes)
-            statView.findViewById<TextView>(R.id.tvCount).text = "${stat.fileCount} file"
-            statView.findViewById<LinearProgressIndicator>(R.id.progressShare).apply {
-                setIndicatorColor(color)
-                trackColor = ColorUtils.setAlphaComponent(color, 0x33)
-                val share = if (totalSizeBytes > 0) (stat.sizeBytes * 1000 / totalSizeBytes).toInt() else 0
-                setProgressCompat(share.coerceAtLeast(10), true)
-            }
-            statsContainer.addView(statView)
+    private fun displayLegend(byType: List<TypeStat>) {
+        val container = binding.statsContainer
+        container.removeAllViews()
+        byType.filter { it.fileCount > 0 }.forEach { stat ->
+            val row = LayoutInflater.from(requireContext()).inflate(R.layout.item_stat_detail, container, false)
+            row.findViewById<View>(R.id.viewDot).backgroundTintList = ColorStateList.valueOf(colorFor(stat.type))
+            row.findViewById<TextView>(R.id.tvType).text = stat.type
+            row.findViewById<TextView>(R.id.tvCount).text = "${stat.fileCount} tệp · ${FormatUtils.shortSize(stat.sizeBytes)}"
+            container.addView(row)
         }
     }
 

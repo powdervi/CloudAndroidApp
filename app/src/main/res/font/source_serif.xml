@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Source Serif 4 (SIL Open Font License): họ chữ duy nhất của giao diện "Trang nhất".
+     Italic chỉ dùng cho mô tả do AI viết và trích dẫn. -->
+<font-family xmlns:app="http://schemas.android.com/apk/res-auto">
+    <font app:font="@font/source_serif_regular" app:fontStyle="normal" app:fontWeight="400" />
+    <font app:font="@font/source_serif_semibold" app:fontStyle="normal" app:fontWeight="600" />
+    <font app:font="@font/source_serif_italic" app:fontStyle="italic" app:fontWeight="400" />
+</font-family>
