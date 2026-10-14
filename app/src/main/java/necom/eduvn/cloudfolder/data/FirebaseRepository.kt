@@ -422,117 +422,126 @@ class FirebaseRepository @Inject constructor(
         Unit
     }
 
-    suspend fun restoreFile(file: CloudFile): Result<Unit> = result {
-        val uid = requireUid()
-        if (file.ownerId != uid) throw RepositoryException("Bạn không có quyền khôi phục file này.")
-
-        firestore.collection("files").document(file.id)
-            .update(mapOf("isDeleted" to false, "deletedAt" to 0L))
-            .await()
-        Unit
-    }
-
-    // Đánh dấu isDeleted=true cho folder này và toàn bộ folder/file con cháu (đệ quy),
-    // khắc phục lỗi cũ chỉ xóa mỗi document của folder gốc, để lại dữ liệu mồ côi.
+    // Xóa thư mục: nó thành một gốc thùng rác (deletedAt > 0); cả cây con bị xóa kéo theo (chỉ isDeleted = true).
+    // Con cháu đã bị xóa riêng từ trước giữ nguyên deletedAt nên vẫn là một dòng riêng trong Thùng rác.
     suspend fun trashFolder(folder: Folder): Result<Unit> = result {
         val uid = requireUid()
         if (folder.ownerId != uid) throw RepositoryException("Bạn không có quyền xóa thư mục này.")
 
-        val descendants = collectDescendantFolders(uid, folder.id)
-        val files = getFilesInFolders(uid, listOf(folder.id) + descendants.map { it.id })
-        val batch = firestore.batch()
-        batch.update(
-            firestore.collection("folders").document(folder.id),
-            mapOf("isDeleted" to true, "deletedAt" to System.currentTimeMillis())
+        val tree = loadTree(uid)
+        val folderIds = descendantFolderIds(folder.id, tree)
+        val fileIds = (listOf(folder.id) + folderIds).flatMap { id -> tree.filesByFolder[id].orEmpty() }.map { it.id }
+        val pulledAlong = mapOf<String, Any>("isDeleted" to true)
+        commitUpdates(
+            listOf(
+                firestore.collection("folders").document(folder.id) to
+                    mapOf<String, Any>("isDeleted" to true, "deletedAt" to System.currentTimeMillis())
+            ) +
+                folderIds.map { firestore.collection("folders").document(it) to pulledAlong } +
+                fileIds.map { firestore.collection("files").document(it) to pulledAlong }
         )
-        descendants.forEach { child ->
-            batch.update(firestore.collection("folders").document(child.id), "isDeleted", true)
-        }
-        files.forEach { file ->
-            batch.update(firestore.collection("files").document(file.id), "isDeleted", true)
-        }
-        batch.commit().await()
-        Unit
     }
 
-    // Khôi phục folder + con cháu. Con cháu đã bị người dùng xóa RIÊNG trước đó
-    // (deletedAt > 0) sẽ không được khôi phục theo, để không "hồi sinh" nhầm thứ họ đã xóa.
-    suspend fun restoreFolder(folder: Folder): Result<Unit> = result {
-        val uid = requireUid()
-        if (folder.ownerId != uid) throw RepositoryException("Bạn không có quyền khôi phục thư mục này.")
+    // Khôi phục (xem TrashRules.kt). Thư mục chứa mục vẫn bình thường -> về đúng chỗ cũ. Thư mục chứa cũng đang
+    // ở thùng rác -> withParents = true: khôi phục luôn các thư mục đó; false: đưa mục ra "Tệp của tôi".
+    // Không bao giờ để một mục "còn sống" nằm trong thư mục đã xóa (sẽ vô hình ở mọi nơi).
+    suspend fun restoreFile(file: CloudFile, withParents: Boolean = false): Result<RestoreResult> = result {
+        restoreItem(file.id, isFolder = false, withParents = withParents)
+    }
 
-        val descendants = collectDescendantFolders(uid, folder.id)
-        val files = getFilesInFolders(uid, listOf(folder.id) + descendants.map { it.id })
-        val batch = firestore.batch()
-        batch.update(
-            firestore.collection("folders").document(folder.id),
-            mapOf("isDeleted" to false, "deletedAt" to 0L)
+    suspend fun restoreFolder(folder: Folder, withParents: Boolean = false): Result<RestoreResult> = result {
+        restoreItem(folder.id, isFolder = true, withParents = withParents)
+    }
+
+    private suspend fun restoreItem(id: String, isFolder: Boolean, withParents: Boolean): RestoreResult {
+        val uid = requireUid()
+        val tree = loadTree(uid)
+        val parentId = if (isFolder) {
+            tree.foldersById[id]?.parentFolderId
+        } else {
+            tree.files.firstOrNull { it.id == id }?.folderId
+        } ?: throw RepositoryException("Không tìm thấy mục cần khôi phục (có thể đã bị xóa vĩnh viễn).")
+
+        val location = locate(parentId, tree)
+        val mode = when {
+            location.inPlace -> RestoreMode.IN_PLACE
+            withParents && !location.brokenPath -> RestoreMode.WITH_PARENTS
+            else -> RestoreMode.TO_ROOT
+        }
+
+        val folderIds = LinkedHashSet<String>()
+        val fileIds = LinkedHashSet<String>()
+        if (mode == RestoreMode.WITH_PARENTS) {
+            location.trashedAncestors.forEach { ancestor ->
+                val set = restoreSetForFolder(ancestor.id, tree)
+                folderIds += set.folderIds
+                fileIds += set.fileIds
+            }
+        }
+        if (isFolder) {
+            val set = restoreSetForFolder(id, tree)
+            folderIds += set.folderIds
+            fileIds += set.fileIds
+        } else {
+            fileIds += id
+        }
+
+        // Đưa ra "Tệp của tôi" trước (moveItems tính lại sharedWith theo vị trí mới); nếu bước khôi phục sau
+        // đó lỗi thì mục vẫn nằm trong thùng rác, không bị mất.
+        if (mode == RestoreMode.TO_ROOT) {
+            moveItems(if (isFolder) listOf(id) else emptyList(), if (isFolder) emptyList() else listOf(id), "").getOrThrow()
+        }
+        val restored = mapOf<String, Any>("isDeleted" to false, "deletedAt" to 0L)
+        commitUpdates(
+            folderIds.map { firestore.collection("folders").document(it) to restored } +
+                fileIds.map { firestore.collection("files").document(it) to restored }
         )
-        descendants.filter { it.deletedAt == 0L }.forEach { child ->
-            batch.update(firestore.collection("folders").document(child.id), "isDeleted", false)
-        }
-        files.filter { it.deletedAt == 0L }.forEach { file ->
-            batch.update(firestore.collection("files").document(file.id), "isDeleted", false)
-        }
-        batch.commit().await()
-        Unit
+        return RestoreResult(
+            mode,
+            if (mode == RestoreMode.WITH_PARENTS) location.trashedAncestors.map { it.name } else emptyList()
+        )
     }
 
     // Xóa vĩnh viễn folder + toàn bộ con cháu: xóa file trên Storage rồi xóa mọi document liên quan.
+    // Mục còn sống lỡ nằm trong cây (dữ liệu lỗi cũ) được đưa ra "Tệp của tôi" trước, không bị xóa nhầm.
     suspend fun deleteFolderPermanently(folder: Folder): Result<Unit> = result {
         val uid = requireUid()
         if (folder.ownerId != uid) throw RepositoryException("Bạn không có quyền xóa thư mục này.")
 
-        val allFolderIds = listOf(folder.id) + collectDescendantFolders(uid, folder.id).map { it.id }
-        val files = getFilesInFolders(uid, allFolderIds)
+        val tree = repairOrphans(uid, loadTree(uid))
+        val allFolderIds = listOf(folder.id) + descendantFolderIds(folder.id, tree)
+        val files = allFolderIds.flatMap { tree.filesByFolder[it].orEmpty() }
         deleteFilesFromStorage(files)
-        val batch = firestore.batch()
-        files.forEach { file -> batch.delete(firestore.collection("files").document(file.id)) }
-        allFolderIds.forEach { id -> batch.delete(firestore.collection("folders").document(id)) }
-        batch.commit().await()
-        Unit
+        commitDeletes(
+            files.map { firestore.collection("files").document(it.id) } +
+                allFolderIds.map { firestore.collection("folders").document(it) }
+        )
     }
 
-    // Dọn sạch thùng rác: xóa vĩnh viễn mọi folder/file đang có isDeleted=true của user.
+    // Dọn sạch thùng rác: xóa vĩnh viễn mọi folder/file đang có isDeleted=true của user
+    // (sau khi cứu các mục còn sống bị kẹt trong thư mục đã xóa, nếu có).
     suspend fun emptyTrash(): Result<Unit> = result {
         val uid = requireUid()
-        val files = firestore.collection("files")
-            .whereEqualTo("ownerId", uid)
-            .whereEqualTo("isDeleted", true)
-            .get().await()
-            .toObjects(CloudFile::class.java)
+        val tree = repairOrphans(uid, loadTree(uid))
+        val files = tree.files.filter { it.isDeleted }
         deleteFilesFromStorage(files)
-        val folderSnapshot = firestore.collection("folders")
-            .whereEqualTo("ownerId", uid)
-            .whereEqualTo("isDeleted", true)
-            .get().await()
-        val batch = firestore.batch()
-        files.forEach { file -> batch.delete(firestore.collection("files").document(file.id)) }
-        folderSnapshot.documents.forEach { doc -> batch.delete(doc.reference) }
-        batch.commit().await()
-        Unit
+        commitDeletes(
+            files.map { firestore.collection("files").document(it.id) } +
+                tree.folders.filter { it.isDeleted }.map { firestore.collection("folders").document(it.id) }
+        )
     }
 
     // Tự động dọn các mục đã nằm trong thùng rác quá TRASH_RETENTION_DAYS ngày.
     // Chỉ xét các mục người dùng CHỦ ĐỘNG xóa (deletedAt > 0); con cháu bị kéo theo
     // (deletedAt == 0) sẽ tự bị dọn cùng khi tổ tiên của chúng bị xóa vĩnh viễn.
-    // Gọi best-effort (không cần index Firestore mới) bằng cách lọc hạn ở client.
+    // Trước đó sửa luôn dữ liệu lỗi cũ: mục còn sống nằm trong thư mục đã xóa (vô hình) được đưa ra "Tệp của tôi".
     suspend fun purgeExpiredTrash(): Result<Unit> = result {
         val uid = requireUid()
         val cutoff = System.currentTimeMillis() - TRASH_RETENTION_DAYS * 24L * 60 * 60 * 1000
+        val tree = repairOrphans(uid, loadTree(uid))
 
-        val expiredFolders = firestore.collection("folders")
-            .whereEqualTo("ownerId", uid)
-            .whereEqualTo("isDeleted", true)
-            .get().await()
-            .toObjects(Folder::class.java)
-            .filter { it.deletedAt in 1 until cutoff }
-        val expiredFiles = firestore.collection("files")
-            .whereEqualTo("ownerId", uid)
-            .whereEqualTo("isDeleted", true)
-            .get().await()
-            .toObjects(CloudFile::class.java)
-            .filter { it.deletedAt in 1 until cutoff }
+        val expiredFolders = tree.folders.filter { it.isDeleted && it.deletedAt in 1 until cutoff }
+        val expiredFiles = tree.files.filter { it.isDeleted && it.deletedAt in 1 until cutoff }
 
         // Xóa song song; xóa hết rồi mới báo lỗi đầu tiên (nếu có), giống hành vi cũ.
         val failure = coroutineScope {
@@ -542,10 +551,51 @@ class FirebaseRepository @Inject constructor(
         if (failure != null) throw failure
     }
 
+    // Toàn bộ thư mục/tệp của user, kể cả đã xóa, đọc từ máy chủ (thao tác thùng rác dựa trên dữ liệu thật).
+    private suspend fun loadTree(uid: String): TrashTree = coroutineScope {
+        val folders = async {
+            firestore.collection("folders").whereEqualTo("ownerId", uid).get().await().toObjects(Folder::class.java)
+        }
+        val files = async {
+            firestore.collection("files").whereEqualTo("ownerId", uid).get().await().toObjects(CloudFile::class.java)
+        }
+        TrashTree(folders.await(), files.await())
+    }
+
+    // Đưa các mục mồ côi (còn sống nhưng cha đã bị xóa / không còn) ra "Tệp của tôi". Trả về cây đã cập nhật.
+    private suspend fun repairOrphans(uid: String, tree: TrashTree): TrashTree {
+        val orphans = orphanRoots(tree)
+        if (orphans.folderIds.isEmpty() && orphans.fileIds.isEmpty()) return tree
+        moveItems(orphans.folderIds.toList(), orphans.fileIds.toList(), "").getOrThrow()
+        return loadTree(uid)
+    }
+
+    // Một WriteBatch tối đa 500 thao tác.
+    private suspend fun commitUpdates(updates: List<Pair<DocumentReference, Map<String, Any>>>) {
+        updates.chunked(450).forEach { chunk ->
+            val batch = firestore.batch()
+            chunk.forEach { (ref, fields) -> batch.update(ref, fields) }
+            batch.commit().await()
+        }
+    }
+
+    private suspend fun commitDeletes(refs: List<DocumentReference>) {
+        refs.chunked(450).forEach { chunk ->
+            val batch = firestore.batch()
+            chunk.forEach { batch.delete(it) }
+            batch.commit().await()
+        }
+    }
+
     // Chỉ hiện các mục người dùng CHỦ ĐỘNG xóa (deletedAt > 0) trong màn Thùng rác,
     // không hiện từng folder/file con bị kéo theo khi cha của nó bị xóa.
     fun observeTrashedFolders(): Flow<List<Folder>> = observeLocal { uid ->
         dao.observeTrashedFolders(uid).map { rows -> rows.map { it.toModel() } }
+    }
+
+    // Mọi thư mục kể cả đã xóa: Thùng rác dùng để hiện "nơi ở cũ" và biết thư mục chứa có đang bị xóa không.
+    fun observeEveryFolder(): Flow<List<Folder>> = observeLocal { uid ->
+        dao.observeEveryFolder(uid).map { rows -> rows.map { it.toModel() } }
     }
 
     fun observeTrashedFiles(): Flow<List<CloudFile>> = observeLocal { uid ->

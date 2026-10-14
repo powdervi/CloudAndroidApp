@@ -29,6 +29,9 @@ class TrashAdapter(
     private val onDeleteFileForever: (CloudFile) -> Unit
 ) : ListAdapter<FileFolderItem, RecyclerView.ViewHolder>(Diff) {
 
+    // Nơi ở cũ của từng dòng (key -> TrashOrigin), do ViewModel tính.
+    var origins: Map<String, TrashOrigin> = emptyMap()
+
     object Diff : DiffUtil.ItemCallback<FileFolderItem>() {
         override fun areItemsTheSame(oldItem: FileFolderItem, newItem: FileFolderItem) = oldItem.key == newItem.key
         override fun areContentsTheSame(oldItem: FileFolderItem, newItem: FileFolderItem) = oldItem == newItem
@@ -52,11 +55,18 @@ class TrashAdapter(
         }
     }
 
-    // "Còn 27 ngày"; dưới 7 ngày chuyển sang màu lỗi.
-    private fun bindDaysLeft(meta: TextView, deletedAt: Long) {
+    // "Còn 27 ngày · Tệp của tôi › A › B" (hoặc "· “A” cũng đã bị xóa"); dưới 7 ngày chuyển sang màu lỗi.
+    private fun bindDaysLeft(meta: TextView, deletedAt: Long, origin: TrashOrigin?) {
         val elapsedDays = TimeUnit.MILLISECONDS.toDays(System.currentTimeMillis() - deletedAt).toInt()
         val daysLeft = (FirebaseRepository.TRASH_RETENTION_DAYS - elapsedDays).coerceAtLeast(0)
-        meta.text = if (daysLeft <= 0) meta.context.getString(R.string.expires_today) else "Còn $daysLeft ngày"
+        val days = if (daysLeft <= 0) meta.context.getString(R.string.expires_today) else "Còn $daysLeft ngày"
+        val where = when {
+            origin == null -> null
+            origin.trashedParent == null -> origin.path
+            origin.trashedParent.isEmpty() -> "thư mục cũ không còn"
+            else -> "“${origin.trashedParent}” cũng đã bị xóa"
+        }
+        meta.text = if (where == null) days else "$days · $where"
         meta.setTextColor(ContextCompat.getColor(meta.context, if (daysLeft < 7) R.color.cf_error else R.color.cf_text2))
     }
 
@@ -74,7 +84,7 @@ class TrashAdapter(
     inner class FolderHolder(private val b: ItemFolderBinding) : RecyclerView.ViewHolder(b.root) {
         fun bind(folder: Folder) {
             b.tvName.text = folder.name
-            bindDaysLeft(b.tvMeta, folder.deletedAt)
+            bindDaysLeft(b.tvMeta, folder.deletedAt, origins[FileFolderItem.FolderItem(folder).key])
             b.tvTag.visibility = View.GONE
             b.root.setOnClickListener(null)
             b.root.isClickable = false
@@ -87,7 +97,7 @@ class TrashAdapter(
     inner class FileHolder(private val b: ItemFileBinding) : RecyclerView.ViewHolder(b.root) {
         fun bind(file: CloudFile) {
             b.tvName.text = file.name
-            bindDaysLeft(b.tvMeta, file.deletedAt)
+            bindDaysLeft(b.tvMeta, file.deletedAt, origins[FileFolderItem.FileItem(file).key])
             b.tvTag.visibility = View.GONE
             FileVisuals.bindPreview(b.imgThumbnail, b.tvType, file)
             b.root.setOnClickListener(null)

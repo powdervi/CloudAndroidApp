@@ -28,6 +28,10 @@ interface CloudFolderDao {
     @Query("SELECT * FROM folders WHERE ownerId = :ownerId AND isDeleted = 0")
     fun observeAllFolders(ownerId: String): Flow<List<FolderEntity>>
 
+    // Mọi thư mục kể cả đã xóa (Thùng rác dùng để hiện vị trí cũ của từng mục).
+    @Query("SELECT * FROM folders WHERE ownerId = :ownerId")
+    fun observeEveryFolder(ownerId: String): Flow<List<FolderEntity>>
+
     // Chỉ các mục người dùng CHỦ ĐỘNG xóa (deletedAt > 0), không gồm con cháu bị kéo theo.
     @Query("SELECT * FROM folders WHERE ownerId = :ownerId AND isDeleted = 1 AND deletedAt > 0 ORDER BY deletedAt DESC")
     fun observeTrashedFolders(ownerId: String): Flow<List<FolderEntity>>
