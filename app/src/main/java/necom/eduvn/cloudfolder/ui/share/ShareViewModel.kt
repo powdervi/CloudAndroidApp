@@ -48,16 +48,19 @@ class ShareViewModel @Inject constructor(
     private val _messages = Channel<UiText>(Channel.BUFFERED)
     val messages: Flow<UiText> = _messages.receiveAsFlow()
 
+    // Sau mỗi lần gửi: các email chưa chia sẻ được (giữ lại trong ô nhập để sửa), rỗng = xong hết.
+    private val _failedInput = Channel<String>(Channel.BUFFERED)
+    val failedInput: Flow<String> = _failedInput.receiveAsFlow()
+
     init {
-        viewModelScope.launch {
-            if (isFolder) repo.getFolder(resourceId).getOrNull()?.let { sharedWith = it.sharedWith; _uiState.update { s -> s.copy(name = it.name) } }
-            else repo.getFile(resourceId).getOrNull()?.let { sharedWith = it.sharedWith; _uiState.update { s -> s.copy(name = it.name) } }
-            reload()
-        }
+        viewModelScope.launch { reload() }
     }
 
+    // Đọc lại cả mục (sharedWith đổi sau mỗi lần chia sẻ / gỡ) lẫn danh sách chia sẻ trực tiếp.
     private suspend fun reload() {
         _uiState.update { it.copy(isBusy = true) }
+        if (isFolder) repo.getFolder(resourceId).getOrNull()?.let { sharedWith = it.sharedWith; _uiState.update { s -> s.copy(name = it.name) } }
+        else repo.getFile(resourceId).getOrNull()?.let { sharedWith = it.sharedWith; _uiState.update { s -> s.copy(name = it.name) } }
         shareRepo.getSharesOf(resourceId)
             .onSuccess { shares ->
                 val direct = shares.map { it.sharedWithUid }.toSet()
@@ -79,15 +82,20 @@ class ShareViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isBusy = true) }
             val failures = mutableListOf<String>()
+            val failedEmails = mutableListOf<String>()
             for (email in emails) {
                 val result = if (isFolder) {
                     repo.getFolder(resourceId).fold({ shareRepo.shareFolder(it, email) }, { Result.failure(it) })
                 } else {
                     repo.getFile(resourceId).fold({ shareRepo.shareFile(it, email) }, { Result.failure(it) })
                 }
-                result.onFailure { failures += it.localizedMessage ?: email }
+                result.onFailure {
+                    failures += it.localizedMessage ?: email
+                    failedEmails += email
+                }
             }
             reload()
+            _failedInput.send(failedEmails.joinToString(", "))
             _messages.send(
                 when {
                     failures.isEmpty() && emails.size == 1 -> UiText.Plain("Đã chia sẻ cho ${emails.first()}")

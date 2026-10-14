@@ -23,6 +23,7 @@ import necom.eduvn.cloudfolder.ui.browser.FileFolderAdapter
 import necom.eduvn.cloudfolder.ui.browser.FileFolderItem
 import necom.eduvn.cloudfolder.ui.common.FileActionsSheet
 import necom.eduvn.cloudfolder.ui.common.Motion
+import necom.eduvn.cloudfolder.ui.common.appChrome
 import necom.eduvn.cloudfolder.ui.common.showSnackbar
 import necom.eduvn.cloudfolder.ui.share.ShareSheet
 
@@ -129,10 +130,7 @@ class SharedHubFragment : Fragment() {
 
     private fun openMine(item: FileFolderItem) {
         when (item) {
-            is FileFolderItem.FolderItem -> findNavController().navigate(
-                R.id.action_global_folder,
-                bundleOf("folderId" to item.folder.id, "folderName" to item.folder.name)
-            )
+            is FileFolderItem.FolderItem -> appChrome?.openFolder(item.folder.id, item.folder.name)
             is FileFolderItem.FileItem -> findNavController().navigate(
                 R.id.action_global_fileDetail,
                 bundleOf("fileId" to item.file.id)

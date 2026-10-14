@@ -30,6 +30,7 @@ import necom.eduvn.cloudfolder.ui.browser.FileFolderItem
 import necom.eduvn.cloudfolder.ui.common.FileActionsSheet
 import necom.eduvn.cloudfolder.ui.common.FileVisuals
 import necom.eduvn.cloudfolder.ui.common.Motion
+import necom.eduvn.cloudfolder.ui.common.appChrome
 import necom.eduvn.cloudfolder.ui.common.showSnackbar
 import necom.eduvn.cloudfolder.ui.move.MovePickerDialog
 import necom.eduvn.cloudfolder.ui.share.ShareSheet
@@ -152,12 +153,9 @@ class FileDetailFragment : Fragment() {
             val target = state.location.last()
             addInfoRow("Vị trí", state.location.joinToString(" › ") { it.name }, accent = true) {
                 if (target.folderId.isEmpty()) {
-                    if (!findNavController().popBackStack(R.id.filesFragment, false)) findNavController().navigate(R.id.files_graph)
+                    if (!findNavController().popBackStack(R.id.filesFragment, false)) appChrome?.selectTab(R.id.files_graph)
                 } else {
-                    findNavController().navigate(
-                        R.id.action_global_folder,
-                        bundleOf("folderId" to target.folderId, "folderName" to target.name)
-                    )
+                    appChrome?.openFolder(target.folderId, target.name)
                 }
             }
         }

@@ -21,7 +21,6 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.bottomnavigation.BottomNavigationView
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import necom.eduvn.cloudfolder.R
@@ -35,6 +34,7 @@ import necom.eduvn.cloudfolder.ui.browser.FileFolderAdapter
 import necom.eduvn.cloudfolder.ui.browser.FileFolderItem
 import necom.eduvn.cloudfolder.ui.common.FileVisuals
 import necom.eduvn.cloudfolder.ui.common.Motion
+import necom.eduvn.cloudfolder.ui.common.appChrome
 import necom.eduvn.cloudfolder.util.FormatUtils
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -52,10 +52,7 @@ class HomeFragment : Fragment() {
     private val recentAdapter = RecentAdapter { file -> openFile(file) }
     private val foldersAdapter = FileFolderAdapter(onOpen = { item ->
         if (item is FileFolderItem.FolderItem) {
-            findNavController().navigate(
-                R.id.action_global_folder,
-                bundleOf("folderId" to item.folder.id, "folderName" to item.folder.name)
-            )
+            appChrome?.openFolder(item.folder.id, item.folder.name)
         }
     }).apply { gridMode = true }
 
@@ -99,7 +96,7 @@ class HomeFragment : Fragment() {
 
     override fun onStart() {
         super.onStart()
-        if (viewModel.isLoggedOut()) findNavController().navigate(R.id.action_global_auth)
+        if (viewModel.isLoggedOut()) appChrome?.openAuth()
     }
 
     private fun render(state: HomeUiState) {
@@ -126,7 +123,11 @@ class HomeFragment : Fragment() {
                 SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(it))
         }
 
-        recentAdapter.submitList(state.recentFiles)
+        // Có tệp mới chèn vào đầu: cuộn về đầu, nếu không RecyclerView giữ nguyên thẻ cũ làm mốc và thẻ mới bị che.
+        val firstChanged = recentAdapter.currentList.firstOrNull()?.id != state.recentFiles.firstOrNull()?.id
+        recentAdapter.submitList(state.recentFiles) {
+            if (firstChanged) _binding?.recyclerRecent?.scrollToPosition(0)
+        }
         binding.recyclerRecent.isVisible = state.recentFiles.isNotEmpty()
         binding.tvRecentEmpty.isVisible = !state.isLoading && state.recentFiles.isEmpty()
 
@@ -157,7 +158,7 @@ class HomeFragment : Fragment() {
     }
 
     private fun selectTab(graphId: Int) {
-        requireActivity().findViewById<BottomNavigationView>(R.id.bottomNav)?.selectedItemId = graphId
+        appChrome?.selectTab(graphId)
     }
 
     override fun onDestroyView() {

@@ -88,19 +88,44 @@ class ShareRepository @Inject constructor(
             .sortedBy { it.sharedWithEmail }
     }
 
-    // Gỡ chia sẻ: xóa uid khỏi sharedWith của cả cây con rồi xóa bản ghi share.
+    // Gỡ chia sẻ: xóa uid khỏi sharedWith của cây con (trừ chỗ người đó vẫn được xem qua đường khác) rồi xóa bản ghi share.
     suspend fun unshare(share: Share): Result<Unit> = result {
         val uid = requireUid()
         if (share.ownerId != uid) throw RepositoryException("Bạn không có quyền gỡ chia sẻ này.")
-        val refs = if (share.resourceType == Share.TYPE_FOLDER) {
-            val descendants = repo.collectDescendantFolders(uid, share.resourceId)
-            val files = repo.getFilesInFolders(uid, listOf(share.resourceId) + descendants.map { it.id })
-            (listOf(share.resourceId) + descendants.map { it.id }).map { firestore.collection("folders").document(it) } +
-                files.map { firestore.collection("files").document(it.id) }
-        } else {
-            listOf(firestore.collection("files").document(share.resourceId))
+        val target = share.sharedWithUid
+        val isFolder = share.resourceType == Share.TYPE_FOLDER
+        // Người nhận vẫn có thể xem qua đường khác, khi đó không được xóa uid khỏi sharedWith:
+        // - thư mục cha của mục đang được chia sẻ cho họ -> giữ nguyên cả cây;
+        // - một mục con/cháu được chia sẻ trực tiếp cho họ -> giữ nguyên nhánh đó.
+        val resource = firestore.collection(if (isFolder) "folders" else "files").document(share.resourceId).get().await()
+        val parentId = resource.getString(if (isFolder) "parentFolderId" else "folderId").orEmpty()
+        val parentGrants = parentId.isNotEmpty() &&
+            target in firestore.collection("folders").document(parentId).get().await()
+                .toObject(Folder::class.java)?.sharedWith.orEmpty()
+        if (!parentGrants) {
+            val otherDirect = firestore.collection("shares")
+                .whereEqualTo("ownerId", uid)
+                .whereEqualTo("sharedWithUid", target)
+                .get().await()
+                .documents.mapNotNull { it.getString("resourceId") }
+                .toSet() - share.resourceId
+            val refs = if (isFolder) {
+                val descendants = repo.collectDescendantFolders(uid, share.resourceId).associateBy { it.id }
+                // Duyệt từ trên xuống: một thư mục còn quyền nếu nó hoặc một tổ tiên (trong cây con) còn chia sẻ trực tiếp.
+                val keeps = mutableMapOf(share.resourceId to false)
+                fun keeps(folderId: String): Boolean = keeps.getOrPut(folderId) {
+                    folderId in otherDirect || keeps(descendants.getValue(folderId).parentFolderId)
+                }
+                val folderIds = listOf(share.resourceId) + descendants.keys
+                val files = repo.getFilesInFolders(uid, folderIds)
+                folderIds.filterNot { keeps(it) }.map { firestore.collection("folders").document(it) } +
+                    files.filterNot { it.id in otherDirect || keeps(it.folderId) }
+                        .map { firestore.collection("files").document(it.id) }
+            } else {
+                listOf(firestore.collection("files").document(share.resourceId))
+            }
+            updateInBatches(refs, FieldValue.arrayRemove(target))
         }
-        updateInBatches(refs, FieldValue.arrayRemove(share.sharedWithUid))
         firestore.collection("shares").document(share.id).delete().await()
         Unit
     }

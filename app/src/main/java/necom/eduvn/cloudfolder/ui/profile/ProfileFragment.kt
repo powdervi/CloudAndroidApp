@@ -19,6 +19,7 @@ import necom.eduvn.cloudfolder.data.prefs.AppPrefs
 import necom.eduvn.cloudfolder.databinding.FragmentProfileBinding
 import necom.eduvn.cloudfolder.databinding.ItemSettingRowBinding
 import necom.eduvn.cloudfolder.ui.common.Motion
+import necom.eduvn.cloudfolder.ui.common.appChrome
 import necom.eduvn.cloudfolder.util.FormatUtils
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -108,7 +109,7 @@ class ProfileFragment : Fragment() {
             .setMessage("Dữ liệu lưu trên máy sẽ được xóa. Tệp trên cloud vẫn giữ nguyên.")
             .setPositiveButton("Đăng xuất") { _, _ ->
                 viewModel.logout()
-                findNavController().navigate(R.id.action_global_auth)
+                appChrome?.openAuth()
             }
             .setNegativeButton(R.string.cancel, null)
             .show()

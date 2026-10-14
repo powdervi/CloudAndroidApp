@@ -264,8 +264,10 @@ class FolderBrowserViewModel @Inject constructor(
         selection.update { if (item.key in it) it - item.key else it + item.key }
     }
 
+    // Chọn tất cả; nếu đã chọn hết rồi thì bỏ chọn tất cả (thoát chế độ chọn).
     fun selectAll() {
-        selection.value = uiState.value.items.map { it.key }.toSet()
+        val all = uiState.value.items.map { it.key }.toSet()
+        selection.value = if (selection.value.containsAll(all)) emptySet() else all
     }
 
     fun clearSelection() {

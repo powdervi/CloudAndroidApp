@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 import necom.eduvn.cloudfolder.R
 import necom.eduvn.cloudfolder.databinding.FragmentAuthBinding
 import necom.eduvn.cloudfolder.ui.common.Motion
+import necom.eduvn.cloudfolder.ui.common.appChrome
 import necom.eduvn.cloudfolder.ui.common.showSnackbar
 
 // Đăng nhập / Đăng ký trên cùng một màn hình (segmented control). Lỗi nhập liệu hiện ở helper text
@@ -73,7 +74,7 @@ class AuthFragment : Fragment() {
                 launch {
                     viewModel.events.collect { event ->
                         when (event) {
-                            AuthEvent.LoggedIn, AuthEvent.Registered -> findNavController().navigate(R.id.action_auth_to_home)
+                            AuthEvent.LoggedIn, AuthEvent.Registered -> appChrome?.openMain()
                             is AuthEvent.Message -> showSnackbar(event.text.asString(requireContext()), long = true)
                         }
                     }

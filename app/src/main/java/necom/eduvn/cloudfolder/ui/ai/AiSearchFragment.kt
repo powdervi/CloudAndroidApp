@@ -29,6 +29,7 @@ import necom.eduvn.cloudfolder.databinding.ItemSearchResultBinding
 import necom.eduvn.cloudfolder.ui.browser.FileFolderItem
 import necom.eduvn.cloudfolder.ui.common.FileVisuals
 import necom.eduvn.cloudfolder.ui.common.Motion
+import necom.eduvn.cloudfolder.ui.common.appChrome
 
 // Tìm kiếm + Trợ lý AI (mở từ ô tìm kiếm ở trang chủ). Kết quả tìm thường hiện ngay khi gõ;
 // bấm tìm trên bàn phím hoặc chip "Hỏi AI" để Gemini hiểu câu tự nhiên.
@@ -126,10 +127,7 @@ class AiSearchFragment : Fragment() {
 
     private fun open(item: FileFolderItem) {
         when (item) {
-            is FileFolderItem.FolderItem -> findNavController().navigate(
-                R.id.action_global_folder,
-                bundleOf("folderId" to item.folder.id, "folderName" to item.folder.name)
-            )
+            is FileFolderItem.FolderItem -> appChrome?.openFolder(item.folder.id, item.folder.name)
             is FileFolderItem.FileItem -> findNavController().navigate(
                 R.id.action_global_fileDetail,
                 bundleOf("fileId" to item.file.id)

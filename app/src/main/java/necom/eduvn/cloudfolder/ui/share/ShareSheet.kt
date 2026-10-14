@@ -60,6 +60,8 @@ class ShareSheet : BottomSheetDialogFragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { viewModel.uiState.collect(::render) }
+                // Chỉ xóa ô nhập khi chia sẻ được hết; email lỗi được giữ lại để sửa.
+                launch { viewModel.failedInput.collect { binding.edtEmail.setText(it) } }
                 launch {
                     viewModel.messages.collect {
                         Toast.makeText(requireContext(), it.asString(requireContext()), Toast.LENGTH_SHORT).show()
@@ -71,7 +73,6 @@ class ShareSheet : BottomSheetDialogFragment() {
 
     private fun send() {
         viewModel.share(binding.edtEmail.text?.toString().orEmpty())
-        binding.edtEmail.text?.clear()
     }
 
     private fun render(state: ShareUiState) {

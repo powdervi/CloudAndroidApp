@@ -136,7 +136,7 @@ class FolderBrowserFragment : Fragment() {
 
     override fun onStart() {
         super.onStart()
-        if (viewModel.isLoggedOut()) findNavController().navigate(R.id.action_global_auth)
+        if (viewModel.isLoggedOut()) appChrome?.openAuth()
     }
 
     // "Tệp của tôi": tiêu đề lớn, không có nút back. Thư mục con: back + tên thư mục.
@@ -176,7 +176,7 @@ class FolderBrowserFragment : Fragment() {
         adapter.folderCounts = state.folderCounts
         adapter.submitList(state.items)
         adapter.setSelection(state.selectedKeys)
-        renderSelection(state.selectedKeys.size)
+        renderSelection(state.selectedKeys.size, allSelected = state.items.isNotEmpty() && state.selectedKeys.size == state.items.size)
         renderCrumbs(state.crumbs)
         renderSkeleton(state.isLoading)
         renderEmpty(state)
@@ -216,12 +216,14 @@ class FolderBrowserFragment : Fragment() {
     }
 
     // Chọn nhiều: thanh ngữ cảnh thay thanh tiêu đề, thanh thao tác hàng loạt thay thanh tab dưới.
-    private fun renderSelection(count: Int) {
+    private fun renderSelection(count: Int, allSelected: Boolean) {
         val selecting = count > 0
         binding.titleRow.isVisible = !selecting
         binding.selectionBar.isVisible = selecting
         binding.batchBar.isVisible = selecting
         binding.tvSelectionCount.text = "$count đã chọn"
+        // Đã chọn hết thì nút thành "Bỏ chọn" (ViewModel.selectAll() khi đó bỏ chọn tất cả).
+        binding.btnSelectAll.text = if (allSelected) "Bỏ chọn" else "Chọn tất cả"
         if (selecting) binding.fabAdd.hide() else binding.fabAdd.show()
         selectionBackCallback.isEnabled = selecting
         appChrome?.setBottomNavSuppressed(selecting)
@@ -255,11 +257,29 @@ class FolderBrowserFragment : Fragment() {
     private fun openCrumb(crumb: Crumb) {
         val nav = findNavController()
         if (crumb.folderId.isEmpty()) {
-            if (!nav.popBackStack(R.id.filesFragment, false)) nav.navigate(R.id.files_graph)
+            // "Tệp của tôi": quay về đầu tab Tệp (nếu đang ở tab Tệp) hoặc chuyển sang tab Tệp.
+            if (!nav.popBackStack(R.id.filesFragment, false)) appChrome?.selectTab(R.id.files_graph)
         } else {
+            // Thư mục cha đã nằm ngay phía dưới trong back stack: lùi về đó thay vì mở thêm một màn hình.
+            var steps = 0
+            var entry = nav.previousBackStackEntry
+            while (entry != null && steps < MAX_CRUMB_POPS && entry.destination.id == R.id.folderDetailFragment) {
+                steps++
+                if (entry.arguments?.getString("folderId") == crumb.folderId) {
+                    repeat(steps) { nav.popBackStack() }
+                    return
+                }
+                entry = previousEntry(nav, entry)
+            }
             nav.navigate(R.id.action_global_folder, bundleOf("folderId" to crumb.folderId, "folderName" to crumb.name))
         }
     }
+
+    // Mục ngay dưới [entry] trong back stack (NavController chỉ cho đọc back stack theo id đích),
+    // tìm bằng cách so sánh với danh sách hiện có.
+    @android.annotation.SuppressLint("RestrictedApi")
+    private fun previousEntry(nav: androidx.navigation.NavController, entry: androidx.navigation.NavBackStackEntry) =
+        nav.currentBackStack.value.let { stack -> stack.getOrNull(stack.indexOf(entry) - 1) }
 
     private fun renderEmpty(state: FolderBrowserUiState) {
         val empty = !state.isLoading && state.items.isEmpty()
@@ -458,5 +478,6 @@ class FolderBrowserFragment : Fragment() {
     private companion object {
         const val REQUEST_ITEM_ACTION = "browser_item_action"
         const val REQUEST_MOVE = "browser_move"
+        const val MAX_CRUMB_POPS = 32
     }
 }
