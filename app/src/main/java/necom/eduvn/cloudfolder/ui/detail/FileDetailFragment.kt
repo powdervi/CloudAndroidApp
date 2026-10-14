@@ -10,6 +10,7 @@ import android.widget.TableRow
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.core.os.bundleOf
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
@@ -76,8 +77,8 @@ class FileDetailFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         val readOnly = viewModel.readOnly
         binding.btnBack.setOnClickListener { findNavController().popBackStack() }
-        binding.btnOpen.setOnClickListener { currentFile()?.let(::openExternally) }
-        binding.preview.setOnClickListener { currentFile()?.let(::openExternally) }
+        binding.btnOpen.setOnClickListener { viewModel.openExternally() }
+        binding.preview.setOnClickListener { viewModel.openExternally() }
         binding.btnMore.setOnClickListener { showActions() }
         binding.btnMoreBottom.setOnClickListener { showActions() }
         binding.btnDownload.setOnClickListener { currentFile()?.let { saveFileLauncher.launch(it.name) } }
@@ -94,6 +95,7 @@ class FileDetailFragment : Fragment() {
                         when (event) {
                             is FileDetailEvent.Message -> showSnackbar(event.text.asString(requireContext()))
                             FileDetailEvent.Closed -> findNavController().popBackStack()
+                            is FileDetailEvent.OpenLocal -> openLocal(java.io.File(event.path), event.mimeType)
                         }
                     }
                 }
@@ -237,20 +239,21 @@ class FileDetailFragment : Fragment() {
         )
     }
 
-    // Xem bằng ứng dụng khác trên máy (trình xem ảnh, PDF, video...).
-    private fun openExternally(file: CloudFile) {
+    // Xem bằng ứng dụng khác trên máy (Word, trình xem PDF, ảnh, video...) qua FileProvider (content://)
+    // với đúng kiểu tệp. Không đưa link https: app văn phòng không mở được, Android sẽ chuyển sang trình duyệt.
+    private fun openLocal(local: java.io.File, mimeType: String) {
+        val type = mimeType.takeIf { it.isNotBlank() && it != "application/octet-stream" }
+            ?: android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(local.extension.lowercase())
+            ?: "*/*"
+        val uri = FileProvider.getUriForFile(requireContext(), requireContext().packageName + ".provider", local)
         val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(Uri.parse(file.downloadUrl), file.mimeType.ifEmpty { "*/*" })
+            setDataAndType(uri, type)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         try {
             startActivity(intent)
-        } catch (_: Exception) {
-            try {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(file.downloadUrl)))
-            } catch (_: Exception) {
-                showSnackbar("Không có ứng dụng nào mở được tệp này")
-            }
+        } catch (_: android.content.ActivityNotFoundException) {
+            showSnackbar("Máy chưa có ứng dụng mở tệp ${local.extension.uppercase()} (vd. Microsoft Word, WPS Office).")
         }
     }
 

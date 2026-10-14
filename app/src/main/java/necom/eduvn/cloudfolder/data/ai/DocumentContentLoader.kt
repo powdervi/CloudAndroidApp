@@ -1,5 +1,6 @@
 package necom.eduvn.cloudfolder.data.ai
 
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import necom.eduvn.cloudfolder.data.FirebaseRepository
@@ -24,7 +25,7 @@ class DocumentContentLoader @Inject constructor(
 
     fun isSupported(file: CloudFile): Boolean =
         file.extractedText.isNotBlank() || file.imageDescription.isNotBlank() ||
-            isBinaryDocument(file) || DocumentTextExtractor.isWordDocument(file.mimeType)
+            isBinaryDocument(file) || DocumentTextExtractor.isWordDocument(file.mimeType, file.name)
 
     suspend fun load(file: CloudFile): Result<DocumentSource> = when {
         file.extractedText.isNotBlank() -> Result.success(DocumentSource.Text(file.extractedText))
@@ -40,31 +41,38 @@ class DocumentContentLoader @Inject constructor(
             },
             onFailure = { Result.failure(Exception("Không tải được nội dung file")) }
         )
-        DocumentTextExtractor.isWordDocument(file.mimeType) -> loadWordText(file)
+        DocumentTextExtractor.isWordDocument(file.mimeType, file.name) -> loadWordText(file)
         else -> Result.failure(UnsupportedOperationException("Loại file này chưa hỗ trợ đọc nội dung bằng AI"))
     }
 
     private suspend fun loadWordText(file: CloudFile): Result<DocumentSource> {
-        val text = repo.downloadBytes(file).getOrNull()?.let { bytes ->
-            withContext(Dispatchers.IO) {
-                try {
-                    DocumentTextExtractor.extractText(file.mimeType, bytes)
-                } catch (e: Exception) {
-                    null
-                }
+        val bytes = repo.downloadBytes(file).getOrElse {
+            return Result.failure(Exception("Không tải được nội dung file, hãy kiểm tra kết nối mạng"))
+        }
+        val text = withContext(Dispatchers.IO) {
+            try {
+                DocumentTextExtractor.extractText(bytes)
+            } catch (e: Throwable) {
+                // Throwable: POI có thể ném Error (vd. NoClassDefFoundError) với tệp lạ; không để crash app.
+                Log.w(TAG, "Không trích được chữ từ ${file.name} (${bytes.size} B)", e)
+                return@withContext null
             }
         }
-        return if (text.isNullOrBlank()) {
-            Result.failure(Exception("Không đọc được nội dung file Word"))
-        } else {
-            Result.success(DocumentSource.Text(text))
+        return when {
+            text == null -> Result.failure(
+                Exception("Không đọc được file Word này (có thể tệp bị hỏng, có mật khẩu hoặc định dạng quá cũ). Hãy mở bằng Word rồi lưu lại dạng .docx.")
+            )
+            text.isBlank() -> Result.failure(Exception("File Word này không có chữ (có thể chỉ chứa ảnh) nên AI không đọc được."))
+            else -> Result.success(DocumentSource.Text(text))
         }
     }
 
+    // RTF xử lý như Word (trích chữ), không gửi thẳng cho Gemini.
     private fun isBinaryDocument(file: CloudFile) =
-        file.mimeType == "application/pdf" || file.mimeType.startsWith("text/")
+        file.mimeType == "application/pdf" || (file.mimeType.startsWith("text/") && file.mimeType != "text/rtf")
 
     private companion object {
         const val MAX_DOCUMENT_BYTES = 15 * 1024 * 1024
+        const val TAG = "DocumentContentLoader"
     }
 }

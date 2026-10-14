@@ -36,6 +36,8 @@ sealed interface FileDetailEvent {
     data class Message(val text: UiText) : FileDetailEvent
     // Tệp đã bị xóa/chuyển vào thùng rác: đóng màn hình.
     data object Closed : FileDetailEvent
+    // Đã tải bản tạm của tệp: mở bằng ứng dụng khác.
+    data class OpenLocal(val path: String, val mimeType: String) : FileDetailEvent
 }
 
 // Chi tiết một tệp. Tệp của mình: theo dõi Room (đổi tên, mô tả AI mới... cập nhật ngay).
@@ -132,6 +134,22 @@ class FileDetailViewModel @Inject constructor(
             result
                 .onSuccess { message(UiText.Resource(R.string.file_downloaded)) }
                 .onFailure { message(UiText.Plain("Lỗi tải xuống: ${it.localizedMessage}")) }
+        }
+    }
+
+    // Mở bằng ứng dụng khác: tải bản tạm (hiện tiến độ như tải xuống) rồi báo Fragment mở.
+    fun openExternally() {
+        val file = _uiState.value.file ?: return
+        if (_uiState.value.downloadPercent != null) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(downloadPercent = 0) }
+            val result = repo.downloadToCache(file) { percent ->
+                _uiState.update { it.copy(downloadPercent = percent) }
+            }
+            _uiState.update { it.copy(downloadPercent = null) }
+            result
+                .onSuccess { _events.send(FileDetailEvent.OpenLocal(it.absolutePath, file.mimeType)) }
+                .onFailure { message(UiText.error(it, "Không mở được tệp")) }
         }
     }
 

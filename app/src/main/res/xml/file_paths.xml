@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <external-files-path name="my_images" path="." />
+    <!-- Bản tạm của tệp cloud để mở bằng ứng dụng khác (Word, trình xem PDF...). -->
+    <cache-path name="open_files" path="open/" />
 </paths>

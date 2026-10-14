@@ -227,6 +227,22 @@ class FirebaseRepository @Inject constructor(
         withContext(Dispatchers.IO) { java.net.URL(file.downloadUrl).readBytes() }
     }
 
+    // Tải file về bộ nhớ tạm của app (cache/open/<id>/<tên>) để mở bằng ứng dụng khác qua FileProvider:
+    // app khác (Word, trình xem PDF...) không mở được link https của Firebase Storage.
+    // Đã có bản tạm đúng kích thước thì dùng lại, không tải lần nữa.
+    suspend fun downloadToCache(file: CloudFile, onProgress: (Int) -> Unit): Result<java.io.File> = result {
+        val dir = java.io.File(context.cacheDir, "open/${file.id}").apply { mkdirs() }
+        val safeName = file.name.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { "file" }
+        val target = java.io.File(dir, safeName)
+        if (!(target.exists() && file.sizeBytes > 0 && target.length() == file.sizeBytes)) {
+            downloadToUri(file, Uri.fromFile(target), onProgress).onFailure {
+                target.delete()
+                throw it
+            }
+        }
+        target
+    }
+
     // Tải file về vị trí người dùng chọn qua Storage Access Framework, báo tiến độ theo %.
     suspend fun downloadToUri(file: CloudFile, destinationUri: Uri, onProgress: (Int) -> Unit): Result<Unit> = result {
         withContext(Dispatchers.IO) {
