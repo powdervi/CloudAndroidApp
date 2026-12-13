@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import necom.eduvn.cloudfolder.data.FirebaseRepository
+import necom.eduvn.cloudfolder.data.CloudRepository
 import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Folder
 import necom.eduvn.cloudfolder.data.sync.SyncStatus
@@ -39,7 +39,7 @@ data class HomeUiState(
 // Trang chủ: tổng hợp từ bản lưu Room (toàn bộ tệp/thư mục) + hàng đợi tải lên của WorkManager.
 @HiltViewModel
 class HomeViewModel @Inject constructor(
-    private val repo: FirebaseRepository,
+    private val repo: CloudRepository,
     uploadScheduler: UploadScheduler
 ) : ViewModel() {
 
@@ -66,12 +66,6 @@ class HomeViewModel @Inject constructor(
             isLoading = false
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState(dateLine = todayLine(), greeting = greeting()))
-
-    init {
-        // Bổ sung hồ sơ users/{uid} (để người khác chia sẻ được cho mình) và dọn thùng rác quá hạn.
-        viewModelScope.launch { repo.ensureUserProfile() }
-        viewModelScope.launch { repo.purgeExpiredTrash() }
-    }
 
     fun isLoggedOut() = repo.currentUserId() == null
 

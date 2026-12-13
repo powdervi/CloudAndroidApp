@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import necom.eduvn.cloudfolder.R
-import necom.eduvn.cloudfolder.data.FirebaseRepository
+import necom.eduvn.cloudfolder.data.CloudRepository
 import necom.eduvn.cloudfolder.data.RestoreMode
 import necom.eduvn.cloudfolder.data.RestoreResult
 import necom.eduvn.cloudfolder.data.TrashTree
@@ -44,7 +44,7 @@ sealed interface TrashEvent {
 
 @HiltViewModel
 class TrashViewModel @Inject constructor(
-    private val repo: FirebaseRepository
+    private val repo: CloudRepository
 ) : ViewModel() {
 
     private val _events = Channel<TrashEvent>(Channel.BUFFERED)
@@ -75,12 +75,6 @@ class TrashViewModel @Inject constructor(
             isLoading = false
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TrashUiState())
-
-    init {
-        // Dọn ngay các mục đã quá hạn khi người dùng mở màn hình này,
-        // để danh sách hiển thị không còn các mục lẽ ra đã bị xóa vĩnh viễn.
-        viewModelScope.launch { repo.purgeExpiredTrash() }
-    }
 
     fun isLoggedOut(): Boolean = repo.currentUserId() == null
 

@@ -16,7 +16,7 @@ import javax.inject.Qualifier
 import javax.inject.Singleton
 
 // Scope sống theo cả app, dùng cho việc chạy nền không gắn với màn hình nào
-// (đồng bộ Firestore -> Room, dọn dữ liệu khi đăng xuất).
+// (đồng bộ server -> Room, dọn dữ liệu khi đăng xuất).
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class ApplicationScope

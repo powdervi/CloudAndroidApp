@@ -26,7 +26,7 @@ import com.github.mikephil.charting.data.PieEntry
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import necom.eduvn.cloudfolder.R
-import necom.eduvn.cloudfolder.data.FirebaseRepository
+import necom.eduvn.cloudfolder.data.CloudRepository
 import necom.eduvn.cloudfolder.databinding.FragmentStatisticsBinding
 import necom.eduvn.cloudfolder.ui.common.Motion
 import necom.eduvn.cloudfolder.ui.common.showSnackbar
@@ -73,7 +73,7 @@ class StatisticsFragment : Fragment() {
         if (stats == renderedStatistics) return
         renderedStatistics = stats
 
-        val quota = FirebaseRepository.STORAGE_QUOTA_BYTES
+        val quota = CloudRepository.STORAGE_QUOTA_BYTES
         binding.tvTotalSize.text = FormatUtils.shortSize(stats.totalSizeBytes)
         binding.tvQuota.text = "đã dùng trên ${FormatUtils.shortSize(quota)}"
         val permille = (stats.totalSizeBytes * 1000 / quota).toInt()

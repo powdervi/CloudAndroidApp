@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import necom.eduvn.cloudfolder.R
-import necom.eduvn.cloudfolder.data.FirebaseRepository
+import necom.eduvn.cloudfolder.data.CloudRepository
 import necom.eduvn.cloudfolder.data.ShareRepository
 import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Share
@@ -39,7 +39,7 @@ data class SharedHubUiState(
 // Tab Chia sẻ: hai phần "Với tôi" và "Tôi đã chia sẻ" (segmented control).
 @HiltViewModel
 class SharedHubViewModel @Inject constructor(
-    private val repo: FirebaseRepository,
+    private val repo: CloudRepository,
     shareRepo: ShareRepository
 ) : ViewModel() {
 

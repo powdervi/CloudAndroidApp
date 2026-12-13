@@ -1,6 +1,6 @@
 package necom.eduvn.cloudfolder
 
-import necom.eduvn.cloudfolder.data.ai.GeminiService
+import necom.eduvn.cloudfolder.data.ai.AiService
 import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Folder
 import necom.eduvn.cloudfolder.ui.ai.applySearchFilter
@@ -55,7 +55,7 @@ class SearchAndTreeTest {
             CloudFile(id = "3", name = "meo.txt", mimeType = "text/plain")
         )
         fun search(vararg keywords: String, category: String = "any") =
-            applySearchFilter(files, emptyList(), GeminiService.SearchFilter(keywords.toList(), category, null))
+            applySearchFilter(files, emptyList(), AiService.SearchFilter(keywords.toList(), category, null))
                 .map { (it as FileFolderItem.FileItem).file.id }
 
         assertEquals(listOf("1", "3"), search("con mèo").sorted())

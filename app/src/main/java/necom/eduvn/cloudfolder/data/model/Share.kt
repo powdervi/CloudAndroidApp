@@ -1,8 +1,7 @@
 package necom.eduvn.cloudfolder.data.model
 
-// Document trong collection "shares": "ownerId chia sẻ resourceId cho sharedWithUid" (chỉ xem).
-// Id document = "<resourceId>_<sharedWithUid>" để chia sẻ lại cùng người không tạo bản ghi trùng.
-// Tên tài nguyên và email được lưu kèm để màn hình "Được chia sẻ với tôi" hiển thị ngay.
+// Một lượt chia sẻ "ownerId chia sẻ resourceId cho sharedWithUid" (chỉ xem). id là UUID do server cấp;
+// chia sẻ lại cùng người thì server trả lại bản ghi cũ. Tên tài nguyên và email đi kèm để hiển thị ngay.
 data class Share(
     val id: String = "",
     val resourceId: String = "",

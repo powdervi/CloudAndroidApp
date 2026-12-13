@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import necom.eduvn.cloudfolder.data.FirebaseRepository
+import necom.eduvn.cloudfolder.data.CloudRepository
 import necom.eduvn.cloudfolder.data.upload.UploadInfo
 import necom.eduvn.cloudfolder.data.upload.UploadScheduler
 import necom.eduvn.cloudfolder.ui.common.UiText
@@ -30,7 +30,7 @@ sealed interface AddNewEvent {
 @HiltViewModel
 class AddNewViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
-    private val repo: FirebaseRepository,
+    private val repo: CloudRepository,
     private val uploadScheduler: UploadScheduler
 ) : ViewModel() {
 

@@ -9,9 +9,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import necom.eduvn.cloudfolder.data.FirebaseRepository
-import necom.eduvn.cloudfolder.data.ai.DocumentContentLoader
-import necom.eduvn.cloudfolder.data.ai.GeminiService
+import necom.eduvn.cloudfolder.data.CloudRepository
+import necom.eduvn.cloudfolder.data.ai.AiService
+import necom.eduvn.cloudfolder.data.remote.ChatTurn
 import javax.inject.Inject
 
 data class ChatMessage(
@@ -35,14 +35,13 @@ data class DocumentChatUiState(
     val canAsk: Boolean = false
 )
 
-// Hỏi đáp với Gemini về một file. Lịch sử chat chỉ giữ trong ViewModel (sống qua xoay màn hình,
-// không lưu lên Firestore); phiên chat của Gemini tự giữ ngữ cảnh các câu hỏi trước.
+// Hỏi đáp AI về một file qua backend. Lịch sử chat chỉ giữ trong ViewModel (sống qua xoay màn hình,
+// không lưu lên server); mỗi câu hỏi gửi kèm các lượt trước để AI hiểu ngữ cảnh.
 @HiltViewModel
 class DocumentChatViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    private val repo: FirebaseRepository,
-    private val contentLoader: DocumentContentLoader,
-    private val gemini: GeminiService
+    private val repo: CloudRepository,
+    private val ai: AiService
 ) : ViewModel() {
 
     private val fileId: String = savedStateHandle.get<String>("fileId").orEmpty()
@@ -51,7 +50,6 @@ class DocumentChatViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(DocumentChatUiState(fileName = savedStateHandle.get<String>("fileName").orEmpty()))
     val uiState: StateFlow<DocumentChatUiState> = _uiState.asStateFlow()
 
-    private var chat: GeminiService.DocumentChat? = null
     private var nextMessageId = 0L
 
     init {
@@ -60,11 +58,9 @@ class DocumentChatViewModel @Inject constructor(
 
     private fun prepare() {
         viewModelScope.launch {
-            val file = repo.getFile(fileId).getOrElse { return@launch fail(it.localizedMessage ?: "Không tìm thấy file") }
-            val source = contentLoader.load(file).getOrElse {
-                return@launch fail(it.localizedMessage ?: "Không đọc được nội dung tài liệu")
-            }
-            chat = gemini.startDocumentChat(file.name, source)
+            // fetchFile: file của mình (Room) hoặc file người khác chia sẻ (hỏi server).
+            val file = repo.fetchFile(fileId).getOrElse { return@launch fail(it.localizedMessage ?: "Không tìm thấy file") }
+            if (!ai.isSupported(file)) return@launch fail("Loại file này chưa hỗ trợ đọc nội dung bằng AI")
             val cached = file.summary.takeIf { it.isNotBlank() }
             _uiState.update {
                 it.copy(
@@ -75,12 +71,11 @@ class DocumentChatViewModel @Inject constructor(
                     isSummarizing = cached == null && autoSummary
                 )
             }
-            // Mở từ "Tóm tắt bằng AI" mà chưa có bản tóm tắt: tạo mới rồi lưu lại để lần sau không gọi AI nữa.
+            // Mở từ "Tóm tắt bằng AI" mà chưa có bản tóm tắt: server tạo mới và tự lưu vào tệp.
             if (cached == null && autoSummary) {
-                gemini.summarize(source)
+                ai.summarize(file.id)
                     .onSuccess { summary ->
                         _uiState.update { it.copy(summary = summary, isSummarizing = false) }
-                        repo.updateFileSummary(file.id, summary)
                     }
                     .onFailure { e ->
                         _uiState.update {
@@ -93,12 +88,16 @@ class DocumentChatViewModel @Inject constructor(
 
     fun ask(question: String) {
         val trimmed = question.trim()
-        val currentChat = chat ?: return
-        if (trimmed.isEmpty() || _uiState.value.isAnswering) return
+        val state = _uiState.value
+        if (trimmed.isEmpty() || !state.canAsk || state.isAnswering) return
 
+        // Lịch sử = các lượt hỏi/đáp trước (bỏ thông báo lỗi), KHÔNG gồm câu hỏi đang gửi.
+        val history = state.messages.filterNot { it.isError }.map {
+            ChatTurn(if (it.fromUser) AiService.ROLE_USER else AiService.ROLE_MODEL, it.text)
+        }
         _uiState.update { it.copy(isAnswering = true, messages = it.messages + message(fromUser = true, text = trimmed)) }
         viewModelScope.launch {
-            val reply = currentChat.ask(trimmed).fold(
+            val reply = ai.ask(fileId, trimmed, history).fold(
                 onSuccess = { message(fromUser = false, text = it.ifBlank { "(AI không trả lời)" }) },
                 onFailure = { message(fromUser = false, text = "Lỗi: ${it.localizedMessage}", isError = true) }
             )

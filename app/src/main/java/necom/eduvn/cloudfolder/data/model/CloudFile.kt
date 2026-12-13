@@ -1,7 +1,5 @@
 package necom.eduvn.cloudfolder.data.model
 
-import com.google.firebase.firestore.PropertyName
-
 data class CloudFile(
     val id: String = "",
     val name: String = "",
@@ -12,10 +10,7 @@ data class CloudFile(
     val createdAt: Long = 0L,
     val folderId: String = "",
     val ownerId: String = "",
-    // Kotlin sinh getter "isDeleted()" cho property này; nếu không ép tên field bằng
-    // @PropertyName, Firestore sẽ tự suy ra field là "deleted" (bỏ tiền tố "is") khi
-    // đọc/ghi, gây lệch với field "isDeleted" thực tế dùng trong các truy vấn/update.
-    @get:PropertyName("isDeleted")
+    // JSON của backend dùng đúng tên "isDeleted" (Gson đọc theo tên field).
     val isDeleted : Boolean = false,
     val deletedAt: Long = 0L,
     // Chữ nhận diện được từ ảnh bằng OCR (ML Kit), rỗng nếu file không phải ảnh

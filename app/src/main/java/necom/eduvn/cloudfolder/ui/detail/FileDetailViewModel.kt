@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import necom.eduvn.cloudfolder.R
-import necom.eduvn.cloudfolder.data.FirebaseRepository
+import necom.eduvn.cloudfolder.data.CloudRepository
 import necom.eduvn.cloudfolder.data.ShareRepository
 import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.ui.browser.Crumb
@@ -41,11 +41,11 @@ sealed interface FileDetailEvent {
 }
 
 // Chi tiết một tệp. Tệp của mình: theo dõi Room (đổi tên, mô tả AI mới... cập nhật ngay).
-// Tệp được chia sẻ (readOnly): đọc một lần từ Firestore, chỉ cho xem và tải xuống.
+// Tệp được chia sẻ (readOnly): đọc một lần từ server, chỉ cho xem và tải xuống.
 @HiltViewModel
 class FileDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    private val repo: FirebaseRepository,
+    private val repo: CloudRepository,
     private val shareRepo: ShareRepository
 ) : ViewModel() {
 

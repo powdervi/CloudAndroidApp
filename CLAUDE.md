@@ -2,6 +2,15 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+> **Branch `phase12-rest-backend`: Firebase and the Gemini SDK are gone.** The app now talks to the Spring Boot
+> backend (`C:\Users\Acer\IdeaProjects\cloufolder-backend`, contract in its `API_CONTRACT.md`) through Retrofit/OkHttp
+> (`data/remote`, `di/NetworkModule`). `FirebaseRepository` → `data/CloudRepository`, `GeminiService` → `data/ai/AiService`
+> (calls `/ai/*`), `CloudSync` polls `GET /sync` into Room, `ShareRepository` reads `/shares/*` (not cached in Room).
+> JWT session is AES-GCM encrypted with an Android Keystore key (`SessionStore`); `TokenAuthenticator` refreshes once on 401.
+> Base URL: `API_BASE_URL` in `local.properties` (default `http://10.0.2.2:8080/api/v1/`; cleartext only in debug).
+> Sections below that mention Firestore/Storage/Security Rules/`DocumentContentLoader`/`purgeExpiredTrash` describe the
+> old Firebase version; see `ANDROID_HANDOFF.md` for what changed.
+
 ## Project overview
 
 CloudFolder is a native Android app (Kotlin) that lets a signed-in user upload files/photos to Firebase Storage and organize them into nested folders backed by Firestore. Package/namespace: `necom.eduvn.cloudfolder`. Single `:app` module.

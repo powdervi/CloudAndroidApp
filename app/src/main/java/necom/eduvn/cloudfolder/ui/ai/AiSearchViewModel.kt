@@ -14,8 +14,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import necom.eduvn.cloudfolder.data.FirebaseRepository
-import necom.eduvn.cloudfolder.data.ai.GeminiService
+import necom.eduvn.cloudfolder.data.CloudRepository
+import necom.eduvn.cloudfolder.data.ai.AiService
 import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Folder
 import necom.eduvn.cloudfolder.ui.browser.FileFolderItem
@@ -44,7 +44,7 @@ sealed interface AiCondition {
 data class AiSearchUiState(
     val query: String = "",
     // null: đang tìm thường (theo tên, chữ trong ảnh, mô tả ảnh); khác null: kết quả theo cách AI hiểu câu hỏi.
-    val aiFilter: GeminiService.SearchFilter? = null,
+    val aiFilter: AiService.SearchFilter? = null,
     val conditions: List<AiCondition> = emptyList(),
     val results: List<SearchResult> = emptyList(),
     val isAsking: Boolean = false,
@@ -55,13 +55,13 @@ data class AiSearchUiState(
 // do AI viết); bấm tìm thì nhờ Gemini hiểu câu tự nhiên thành điều kiện lọc (loại tệp, từ khóa, thời gian).
 @HiltViewModel
 class AiSearchViewModel @Inject constructor(
-    private val repo: FirebaseRepository,
-    private val gemini: GeminiService
+    private val repo: CloudRepository,
+    private val ai: AiService
 ) : ViewModel() {
 
     private data class Input(
         val query: String = "",
-        val aiFilter: GeminiService.SearchFilter? = null,
+        val aiFilter: AiService.SearchFilter? = null,
         val isAsking: Boolean = false,
         val error: UiText? = null
     )
@@ -99,7 +99,7 @@ class AiSearchViewModel @Inject constructor(
         if (trimmed.isEmpty() || input.value.isAsking || repo.currentUserId() == null) return
         input.update { it.copy(query = trimmed, isAsking = true, error = null) }
         viewModelScope.launch {
-            gemini.parseSearchQuery(trimmed)
+            ai.parseSearchQuery(trimmed)
                 .onSuccess { filter -> input.update { it.copy(aiFilter = filter, isAsking = false) } }
                 .onFailure { e -> input.update { it.copy(isAsking = false, error = UiText.error(e, "AI không hiểu được câu hỏi")) } }
         }
@@ -119,7 +119,7 @@ class AiSearchViewModel @Inject constructor(
         }
     }
 
-    private fun conditionsOf(filter: GeminiService.SearchFilter): List<AiCondition> = buildList {
+    private fun conditionsOf(filter: AiService.SearchFilter): List<AiCondition> = buildList {
         when (filter.fileCategory) {
             "image" -> add(AiCondition.Category("image", "Ảnh"))
             "pdf" -> add(AiCondition.Category("pdf", "PDF"))
@@ -176,7 +176,7 @@ internal fun describe(item: FileFolderItem, keywords: List<String>, folders: Lis
 internal fun applySearchFilter(
     files: List<CloudFile>,
     folders: List<Folder>,
-    filter: GeminiService.SearchFilter,
+    filter: AiService.SearchFilter,
     now: Long = System.currentTimeMillis()
 ): List<FileFolderItem> {
     val cutoff = filter.daysAgo?.let { now - it * 24L * 60 * 60 * 1000 }

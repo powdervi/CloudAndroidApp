@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
-import necom.eduvn.cloudfolder.data.FirebaseRepository
+import necom.eduvn.cloudfolder.data.CloudRepository
 import necom.eduvn.cloudfolder.ui.common.UiText
 import javax.inject.Inject
 
@@ -23,7 +23,7 @@ sealed interface AuthEvent {
 // Dùng cho cả LoginFragment và RegisterFragment (mỗi fragment một instance riêng).
 @HiltViewModel
 class AuthViewModel @Inject constructor(
-    private val repo: FirebaseRepository
+    private val repo: CloudRepository
 ) : ViewModel() {
 
     private val _isLoading = MutableStateFlow(false)

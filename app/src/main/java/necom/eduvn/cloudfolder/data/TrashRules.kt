@@ -22,7 +22,7 @@ enum class RestoreMode {
 
 data class RestoreResult(val mode: RestoreMode, val restoredParentNames: List<String> = emptyList())
 
-// Toàn bộ thư mục/tệp của người dùng (kể cả đã xóa), đọc từ Firestore để thao tác trên dữ liệu thật.
+// Toàn bộ thư mục/tệp của người dùng (kể cả đã xóa); server dùng cùng các luật này.
 data class TrashTree(val folders: List<Folder>, val files: List<CloudFile>) {
     val foldersById: Map<String, Folder> = folders.associateBy { it.id }
     val foldersByParent: Map<String, List<Folder>> = folders.groupBy { it.parentFolderId }

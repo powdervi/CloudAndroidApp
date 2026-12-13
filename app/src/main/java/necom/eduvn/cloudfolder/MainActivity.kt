@@ -9,13 +9,18 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.google.android.material.snackbar.Snackbar
+import kotlinx.coroutines.launch
 import androidx.navigation.NavController
 import androidx.navigation.NavGraph
 import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.ui.NavigationUI
 import androidx.navigation.ui.setupWithNavController
 import dagger.hilt.android.AndroidEntryPoint
-import necom.eduvn.cloudfolder.data.FirebaseRepository
+import necom.eduvn.cloudfolder.data.CloudRepository
 import necom.eduvn.cloudfolder.databinding.ActivityMainBinding
 import necom.eduvn.cloudfolder.ui.common.AppChrome
 import javax.inject.Inject
@@ -25,7 +30,7 @@ class MainActivity : AppCompatActivity(), AppChrome {
     private lateinit var binding: ActivityMainBinding
     private lateinit var navController: NavController
 
-    @Inject lateinit var repo: FirebaseRepository
+    @Inject lateinit var repo: CloudRepository
 
     // Thanh tab chỉ hiện ở màn hình thuộc 4 tab (và 2 màn hình thư mục); ẩn khi đang chọn nhiều
     // hoặc khi bàn phím mở.
@@ -79,6 +84,20 @@ class MainActivity : AppCompatActivity(), AppChrome {
             binding.navHostFragment.updatePadding(bottom = if (navVisible) 0 else maxOf(bars.bottom, ime.bottom))
             binding.bottomNav.isVisible = navVisible
             WindowInsetsCompat.CONSUMED
+        }
+
+        // Phiên đăng nhập hết hạn (server từ chối refresh token) trong lúc đang ở màn hình chính:
+        // dọn dữ liệu cục bộ và quay về màn hình đăng nhập.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                repo.sessionExpired.collect { expired ->
+                    if (expired && navController.currentDestination?.id != R.id.authFragment) {
+                        repo.logout()
+                        openAuth()
+                        Snackbar.make(binding.root, "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.", Snackbar.LENGTH_LONG).show()
+                    }
+                }
+            }
         }
     }
 

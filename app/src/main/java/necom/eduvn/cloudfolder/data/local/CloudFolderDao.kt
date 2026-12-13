@@ -36,7 +36,7 @@ interface CloudFolderDao {
     @Query("SELECT * FROM folders WHERE ownerId = :ownerId AND isDeleted = 1 AND deletedAt > 0 ORDER BY deletedAt DESC")
     fun observeTrashedFolders(ownerId: String): Flow<List<FolderEntity>>
 
-    // Đồng bộ kiểu "thay toàn bộ": ảnh chụp Firestore là đầy đủ dữ liệu của user,
+    // Đồng bộ kiểu "thay toàn bộ": GET /sync trả đầy đủ dữ liệu của user,
     // nên xóa bản cũ rồi ghi bản mới trong cùng một transaction (UI không thấy trạng thái nửa vời).
     @Transaction
     suspend fun replaceFolders(ownerId: String, folders: List<FolderEntity>) {
@@ -81,6 +81,19 @@ interface CloudFolderDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertFiles(files: List<FileEntity>)
+
+    // ============ Đồng bộ toàn bộ từ GET /sync ============
+
+    // Thư mục, tệp và thời điểm đồng bộ được thay trong cùng một transaction: UI không bao giờ
+    // thấy trạng thái nửa vời (đã có thư mục mới nhưng chưa có tệp của nó).
+    @Transaction
+    suspend fun replaceAll(ownerId: String, folders: List<FolderEntity>, files: List<FileEntity>, syncedAt: Long) {
+        deleteFolders(ownerId)
+        insertFolders(folders)
+        deleteFiles(ownerId)
+        insertFiles(files)
+        upsertSyncInfo(SyncInfoEntity(ownerId, syncedAt))
+    }
 
     // ============ Trạng thái đồng bộ ============
 

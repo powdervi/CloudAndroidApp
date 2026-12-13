@@ -13,6 +13,7 @@ import androidx.work.workDataOf
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import necom.eduvn.cloudfolder.data.remote.SessionStore
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -33,19 +34,23 @@ data class UploadInfo(
 // Đưa yêu cầu upload vào hàng đợi WorkManager và theo dõi trạng thái các upload của từng thư mục.
 @Singleton
 class UploadScheduler @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val sessions: SessionStore
 ) {
 
     private val workManager: WorkManager get() = WorkManager.getInstance(context)
 
     fun enqueue(uri: Uri, folderId: String) {
+        val userId = sessions.currentUid() ?: return
         val fileName = displayName(uri) ?: "file_${System.currentTimeMillis()}"
         val request = OneTimeWorkRequestBuilder<UploadWorker>()
             .setInputData(
                 workDataOf(
                     UploadWorker.KEY_URI to uri.toString(),
                     UploadWorker.KEY_FOLDER_ID to folderId,
-                    UploadWorker.KEY_FILE_NAME to fileName
+                    UploadWorker.KEY_FILE_NAME to fileName,
+                    // Upload gắn với tài khoản tạo ra nó (worker kiểm tra lại trước khi chạy).
+                    UploadWorker.KEY_USER_ID to userId
                 )
             )
             // Chỉ chạy khi có mạng; mất mạng giữa chừng thì WorkManager dừng và tự chạy lại khi có mạng.
@@ -66,6 +71,13 @@ class UploadScheduler @Inject constructor(
     // Hủy một upload đang chờ hoặc đang chạy (nút ✕ trong hàng đợi).
     fun cancel(id: UUID) {
         workManager.cancelWorkById(id)
+    }
+
+    // Đăng xuất: hủy mọi upload đang chờ/đang chạy và xóa lịch sử upload khỏi hàng đợi,
+    // để tài khoản đăng nhập sau không thấy (và không chạy nhầm) upload của tài khoản cũ.
+    fun cancelAll() {
+        workManager.cancelAllWorkByTag(TAG_UPLOAD)
+        workManager.pruneWork()
     }
 
     // Upload (đang chờ, đang chạy và đã xong) của một thư mục; "" = thư mục gốc.

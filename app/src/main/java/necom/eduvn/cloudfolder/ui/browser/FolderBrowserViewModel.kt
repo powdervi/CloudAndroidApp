@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import necom.eduvn.cloudfolder.R
-import necom.eduvn.cloudfolder.data.FirebaseRepository
+import necom.eduvn.cloudfolder.data.CloudRepository
 import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Folder
 import necom.eduvn.cloudfolder.data.prefs.AppPrefs
@@ -80,7 +80,7 @@ sealed interface FolderBrowserEvent {
 @HiltViewModel
 class FolderBrowserViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    private val repo: FirebaseRepository,
+    private val repo: CloudRepository,
     private val prefs: AppPrefs,
     uploadScheduler: UploadScheduler
 ) : ViewModel() {
@@ -110,7 +110,7 @@ class FolderBrowserViewModel @Inject constructor(
     private val _events = Channel<FolderBrowserEvent>(Channel.BUFFERED)
     val events: Flow<FolderBrowserEvent> = _events.receiveAsFlow()
 
-    // WhileSubscribed: listener Firestore chỉ chạy khi màn hình đang được hiển thị
+    // WhileSubscribed: vòng đồng bộ chỉ chạy khi màn hình đang được hiển thị
     // (giữ thêm 5s để xoay màn hình không phải đăng ký lại).
     val uiState: StateFlow<FolderBrowserUiState> = combine(
         observeOrEmpty { repo.observeAllFolders() },
@@ -147,9 +147,20 @@ class FolderBrowserViewModel @Inject constructor(
     var pendingMove: List<FileFolderItem> = emptyList()
 
     init {
-        // Dọn ngầm các mục trong thùng rác đã quá hạn lưu trữ, không cần báo người dùng.
-        if (isRoot) viewModelScope.launch { repo.purgeExpiredTrash() }
         viewModelScope.launch { reportFinishedUploads() }
+    }
+
+    // Kéo để làm mới: đồng bộ lại toàn bộ dữ liệu với server.
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing
+
+    fun refresh() {
+        if (_isRefreshing.value) return
+        viewModelScope.launch {
+            _isRefreshing.value = true
+            repo.refresh().onFailure { _events.send(FolderBrowserEvent.Message(UiText.error(it, "Không đồng bộ được"))) }
+            _isRefreshing.value = false
+        }
     }
 
     // Báo khi một upload vào thư mục này vừa xong/thất bại trong lúc đang xem (bỏ qua lịch sử cũ).
@@ -310,12 +321,12 @@ class FolderBrowserViewModel @Inject constructor(
         }
     }
 
-    // Phát sẵn null để combine ở trên không phải chờ listener Firestore (có thể đang thử lại vì lỗi).
+    // Phát sẵn null để combine ở trên không phải chờ lần đồng bộ đầu.
     private fun observeSyncStatus(): Flow<SyncStatus?> = flow<SyncStatus?> {
         if (repo.currentUserId() != null) emitAll(repo.observeSyncStatus())
     }.onStart { emit(null) }.catch { emit(null) }
 
-    // Chưa đăng nhập thì trả danh sách rỗng thay vì lỗi; lỗi Firestore thì báo và coi như rỗng.
+    // Chưa đăng nhập thì trả danh sách rỗng thay vì lỗi; lỗi thì báo và coi như rỗng.
     private fun <T> observeOrEmpty(source: () -> Flow<List<T>>): Flow<List<T>> = flow {
         if (repo.currentUserId() == null) emit(emptyList()) else emitAll(source())
     }.catch {

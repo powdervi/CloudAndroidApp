@@ -7,7 +7,7 @@ import androidx.room.TypeConverter
 import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Folder
 
-// Bản sao cục bộ (Room) của document trong collection "folders" trên Firestore.
+// Bản sao cục bộ (Room) của một thư mục trên server.
 @Entity(tableName = "folders", indices = [Index("ownerId", "parentFolderId")])
 data class FolderEntity(
     @PrimaryKey val id: String,
@@ -44,7 +44,7 @@ data class FolderEntity(
     }
 }
 
-// Bản sao cục bộ (Room) của document trong collection "files" trên Firestore.
+// Bản sao cục bộ (Room) của một tệp trên server.
 @Entity(tableName = "files", indices = [Index("ownerId", "folderId")])
 data class FileEntity(
     @PrimaryKey val id: String,

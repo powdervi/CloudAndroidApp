@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import necom.eduvn.cloudfolder.data.FirebaseRepository
+import necom.eduvn.cloudfolder.data.CloudRepository
 import necom.eduvn.cloudfolder.data.ShareRepository
 import necom.eduvn.cloudfolder.data.model.Share
 import necom.eduvn.cloudfolder.ui.common.UiText
@@ -32,7 +32,7 @@ data class ShareUiState(
 @HiltViewModel
 class ShareViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    private val repo: FirebaseRepository,
+    private val repo: CloudRepository,
     private val shareRepo: ShareRepository
 ) : ViewModel() {
 

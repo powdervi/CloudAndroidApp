@@ -4,7 +4,6 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
-    alias(libs.plugins.google.services)
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
 }
@@ -13,7 +12,10 @@ val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) load(FileInputStream(file))
 }
-val geminiApiKey: String = localProperties.getProperty("GEMINI_API_KEY") ?: ""
+// Địa chỉ backend Spring Boot. Emulator: 10.0.2.2 = localhost của máy tính.
+// Điện thoại thật: đặt API_BASE_URL=http://<IP LAN của máy>:8080/api/v1/ trong local.properties.
+val apiBaseUrl: String = (localProperties.getProperty("API_BASE_URL") ?: "http://10.0.2.2:8080/api/v1/")
+    .let { if (it.endsWith("/")) it else "$it/" }
 
 android {
     namespace = "necom.eduvn.cloudfolder"
@@ -29,7 +31,7 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "GEMINI_API_KEY", "\"$geminiApiKey\"")
+        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         multiDexEnabled = true
     }
 
@@ -49,7 +51,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            // HTTP thường (không TLS) chỉ cho bản debug, để demo với backend chạy trên máy tính.
+            manifestPlaceholders["usesCleartextTraffic"] = "true"
+        }
         release {
+            manifestPlaceholders["usesCleartextTraffic"] = "false"
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -89,7 +96,6 @@ dependencies {
     implementation(libs.coil)
     implementation(libs.mpandroidchart)
     implementation(libs.mlkit.text.recognition)
-    implementation(libs.generativeai)
     implementation(libs.androidx.multidex)
 
     implementation(libs.hilt.android)
@@ -109,10 +115,9 @@ dependencies {
     implementation(libs.apache.poi.scratchpad)
     implementation(libs.aalto.xml)
 
-    implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.auth)
-    implementation(libs.firebase.firestore)
-    implementation(libs.firebase.storage)
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.converter.gson)
+    implementation(libs.okhttp)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

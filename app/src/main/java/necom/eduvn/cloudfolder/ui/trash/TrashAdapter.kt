@@ -10,7 +10,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import necom.eduvn.cloudfolder.R
-import necom.eduvn.cloudfolder.data.FirebaseRepository
+import necom.eduvn.cloudfolder.data.CloudRepository
 import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.model.Folder
 import necom.eduvn.cloudfolder.databinding.ItemFileBinding
@@ -58,7 +58,7 @@ class TrashAdapter(
     // "Còn 27 ngày · Tệp của tôi › A › B" (hoặc "· “A” cũng đã bị xóa"); dưới 7 ngày chuyển sang màu lỗi.
     private fun bindDaysLeft(meta: TextView, deletedAt: Long, origin: TrashOrigin?) {
         val elapsedDays = TimeUnit.MILLISECONDS.toDays(System.currentTimeMillis() - deletedAt).toInt()
-        val daysLeft = (FirebaseRepository.TRASH_RETENTION_DAYS - elapsedDays).coerceAtLeast(0)
+        val daysLeft = (CloudRepository.TRASH_RETENTION_DAYS - elapsedDays).coerceAtLeast(0)
         val days = if (daysLeft <= 0) meta.context.getString(R.string.expires_today) else "Còn $daysLeft ngày"
         val where = when {
             origin == null -> null

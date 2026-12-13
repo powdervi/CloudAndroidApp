@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
-import necom.eduvn.cloudfolder.data.FirebaseRepository
+import necom.eduvn.cloudfolder.data.CloudRepository
 import necom.eduvn.cloudfolder.data.prefs.AppPrefs
 import necom.eduvn.cloudfolder.data.sync.SyncStatus
 import javax.inject.Inject
@@ -31,7 +31,7 @@ data class ProfileUiState(
 // Tab Tôi: thông tin tài khoản, số liệu nhanh và tùy chọn giao diện sáng/tối.
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
-    private val repo: FirebaseRepository,
+    private val repo: CloudRepository,
     private val prefs: AppPrefs
 ) : ViewModel() {
 

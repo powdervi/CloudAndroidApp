@@ -14,7 +14,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import necom.eduvn.cloudfolder.R
-import necom.eduvn.cloudfolder.data.FirebaseRepository
+import necom.eduvn.cloudfolder.data.CloudRepository
 import necom.eduvn.cloudfolder.data.prefs.AppPrefs
 import necom.eduvn.cloudfolder.databinding.FragmentProfileBinding
 import necom.eduvn.cloudfolder.databinding.ItemSettingRowBinding
@@ -74,7 +74,7 @@ class ProfileFragment : Fragment() {
     private fun render(state: ProfileUiState) {
         binding.tvAvatar.text = state.email.firstOrNull()?.uppercase() ?: "?"
         binding.tvEmail.text = state.email
-        val quota = FirebaseRepository.STORAGE_QUOTA_BYTES
+        val quota = CloudRepository.STORAGE_QUOTA_BYTES
         val permille = (state.usedBytes * 1000 / quota).toInt()
         binding.progressStorage.setProgressCompat(if (state.usedBytes > 0) permille.coerceAtLeast(8) else 0, true)
         binding.tvStorage.text = "${FormatUtils.shortSize(state.usedBytes)} / ${FormatUtils.shortSize(quota)}"

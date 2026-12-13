@@ -24,7 +24,7 @@ import androidx.recyclerview.widget.RecyclerView
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import necom.eduvn.cloudfolder.R
-import necom.eduvn.cloudfolder.data.FirebaseRepository
+import necom.eduvn.cloudfolder.data.CloudRepository
 import necom.eduvn.cloudfolder.data.model.CloudFile
 import necom.eduvn.cloudfolder.data.upload.UploadState
 import necom.eduvn.cloudfolder.databinding.FragmentHomeBinding
@@ -105,7 +105,7 @@ class HomeFragment : Fragment() {
         binding.tvAvatar.text = state.avatarLetter
 
         // "234 KB / 5 GB đã dùng" — số đã dùng in đậm.
-        val quota = FirebaseRepository.STORAGE_QUOTA_BYTES
+        val quota = CloudRepository.STORAGE_QUOTA_BYTES
         binding.tvStorage.text = SpannableStringBuilder()
             .bold { append(FormatUtils.shortSize(state.usedBytes)) }
             .inSpans(ForegroundColorSpan(requireContext().getColor(R.color.cf_text2))) {

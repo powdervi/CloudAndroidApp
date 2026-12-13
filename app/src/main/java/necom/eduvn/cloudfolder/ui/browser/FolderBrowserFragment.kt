@@ -126,10 +126,14 @@ class FolderBrowserFragment : Fragment() {
             }
         })
 
+        // Kéo xuống: đồng bộ lại ngay với server.
+        binding.swipeRefresh.setOnRefreshListener { viewModel.refresh() }
+
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { viewModel.uiState.collect(::render) }
                 launch { viewModel.events.collect(::handleEvent) }
+                launch { viewModel.isRefreshing.collect { binding.swipeRefresh.isRefreshing = it } }
             }
         }
     }
