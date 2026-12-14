@@ -1,6 +1,6 @@
 # Android Handoff: chuyển từ Firebase sang backend REST
 
-Ngày: 2026-12-14 · Nhánh: `phase12-rest-backend` (tách từ `phase11-redesign` @ `d02c22c`) · Commit: commit chứa file này.
+Ngày: 2026-12-14 · Nhánh: `phase12-rest-backend` (tách từ `phase11-redesign` @ `d02c22c`) · Code: commit `ef86d1b`; tài liệu QA: commit kế tiếp (xem `git log`).
 
 ## 1. Đã migration
 
@@ -46,10 +46,22 @@ Ngày: 2026-12-14 · Nhánh: `phase12-rest-backend` (tách từ `phase11-redesig
   - tắt mạng emulator rồi mở lại app → duyệt được, không bị đăng xuất.
 - Không có crash trong logcat.
 
-## 4. Lỗi, blocker, chưa xác minh
+## 4. Final QA (2026-12-14, trước buổi báo cáo)
 
-- **Backend bị dừng giữa phiên test** (khoảng 04:01, không còn tiến trình nào trên cổng 8080). Tôi khởi động lại bằng `mvnw spring-boot:run` như trong README của backend; không sửa code backend. Chưa rõ vì sao nó dừng.
-- **Chưa xác minh trên máy:**
+- **Bị chặn, không chạy được trên máy:**
+  - Lúc QA, backend :8080, Docker Desktop (MinIO) và emulator đều đã tắt; máy chỉ còn khoảng 1,2 GB RAM trống. Trước đó, emulator và backend do Android Agent chạy đã bị dừng vì máy thiếu RAM.
+  - Theo quy định phối hợp, tôi **không tự khởi động backend** và báo Project Owner. Vì vậy chưa có luồng nào được chạy lại trên máy trong đợt này.
+- **Đã rà code các luồng chưa test, đối chiếu `API_CONTRACT.md`:**
+  - AI cho PDF/DOCX/ảnh: app chỉ gửi `fileId`; server tự đọc nội dung, lỗi 413/422 có thông báo tiếng Việt.
+  - Upload retry: retry khi lỗi mạng/5xx, dùng cùng Idempotency-Key; không retry 400/413/507.
+  - Tải hàng loạt, mở bằng app khác, `TO_ROOT`, Hoàn tác (restore `withParents=false`), Dọn sạch (`DELETE /trash`).
+  - Kết quả: **không thấy bug, không sửa code**.
+- **Build:** `assembleDebug testDebugUnitTest` → **BUILD SUCCESSFUL**. APK: `app/build/outputs/apk/debug/app-debug.apk` (khoảng 64 MB), build từ code commit `ef86d1b`. Đợt QA chỉ đổi tài liệu, không đổi code.
+
+## 5. Lỗi, blocker, chưa xác minh
+
+- **Backend bị dừng giữa phiên test** (khoảng 04:01) và các tiến trình nền bị dừng sau đó: rất có thể do máy thiếu RAM (16 GB, chạy cùng lúc IDE, Android Studio, emulator, Docker và backend). Không sửa code backend.
+- **Chưa xác minh trên máy** (đã rà code, xem mục 4):
   - hủy upload và upload retry khi mất mạng giữa chừng;
   - đăng xuất trong lúc đang upload;
   - tự về màn đăng nhập khi refresh bị từ chối;
@@ -62,20 +74,20 @@ Ngày: 2026-12-14 · Nhánh: `phase12-rest-backend` (tách từ `phase11-redesig
 - **Không còn real-time:** dữ liệu cập nhật bằng polling 15s.
 - **Còn thư viện `com.google.firebase:firebase-components/encoders` trong runtime:** chúng đến gián tiếp từ ML Kit (OCR), không phải Firebase Auth/Firestore/Storage, và không cần `google-services.json`.
 
-## 5. Firebase đã gỡ chưa
+## 6. Firebase đã gỡ chưa
 
 - Đã gỡ: Auth, Firestore, Storage SDK, plugin google-services, Generative AI SDK, `GEMINI_API_KEY` khỏi BuildConfig.
 - Source không còn import nào của `com.google.firebase` hay `generativeai`.
 - Firebase project cũ và dữ liệu trên đó không bị đụng tới.
 
-## 6. Yêu cầu cho Backend Agent
+## 7. Yêu cầu cho Backend Agent
 
 Không có thay đổi contract nào bắt buộc; Android dùng đúng `API_CONTRACT.md`. Hai đề xuất tùy chọn:
 
 - Thêm endpoint nhẹ kiểu `GET /sync?since=` để polling bớt tốn.
-- Kiểm tra vì sao server dừng lúc 04:01.
+- Trước demo: tắt bớt IDE/emulator không dùng để backend không bị thiếu RAM.
 
-## 7. Chạy demo
+## 8. Chạy demo
 
 1. Backend (trong `cloufolder-backend`):
    - `docker compose up -d` để chạy MinIO;
@@ -85,3 +97,4 @@ Không có thay đổi contract nào bắt buộc; Android dùng đúng `API_CON
    - mở project bằng Android Studio (JBR 21) và chạy bản debug trên emulator, hoặc `./gradlew installDebug`;
    - điện thoại thật: thêm `API_BASE_URL=http://<IP LAN của PC>:8080/api/v1/` vào `local.properties`, build lại, và mở firewall cho cổng 8080.
 3. Đăng ký 2 tài khoản mới, hoặc dùng `demoa035200@demo.test` / `demob035200@demo.test` (mật khẩu `demo123`).
+4. Sau khi backend chạy, nên thử nhanh các luồng chưa xác minh ở mục 5 trước khi demo, theo thứ tự: AI trên PDF/DOCX, Hoàn tác, TO_ROOT, Dọn sạch, tải hàng loạt, mở bằng app khác.
