@@ -44,6 +44,7 @@ class SecurityFragment : Fragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        (requireActivity() as necom.eduvn.cloudfolder.MainActivity).protectUntilDestroyed(viewLifecycleOwner)
         val session = sessions.current() ?: return
         sid = session.sessionId
         uid = session.uid

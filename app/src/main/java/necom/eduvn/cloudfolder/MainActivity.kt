@@ -47,7 +47,6 @@ class MainActivity : AppCompatActivity(), AppChrome {
         // Màn hình khởi động chuẩn Android 12 (SplashScreen API); phải gọi trước super.onCreate.
         installSplashScreen()
         enableEdgeToEdge()
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         super.onCreate(null)
         if (!trusted(true)) {
             finish()
@@ -67,14 +66,37 @@ class MainActivity : AppCompatActivity(), AppChrome {
         securityPrefs().getBoolean("lock.$it", false)
     } == true
 
+    // Transitions can overlap. Release the window only after the last sensitive view is gone.
+    private var secureViews = 0
+    private var ownsSecureFlag = false
+
+    fun protectUntilDestroyed(owner: androidx.lifecycle.LifecycleOwner) {
+        val flag = WindowManager.LayoutParams.FLAG_SECURE
+        if (secureViews++ == 0) {
+            ownsSecureFlag = window.attributes.flags and flag == 0
+            if (ownsSecureFlag) window.addFlags(flag)
+        }
+        owner.lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
+            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
+                if (--secureViews == 0 && ownsSecureFlag) window.clearFlags(flag)
+            }
+        })
+    }
+
     private fun showGate() {
+        val flag = WindowManager.LayoutParams.FLAG_SECURE
+        val wasSecure = window.attributes.flags and flag != 0
+        window.addFlags(flag)
         purgePreviews(true)
         val uid = repo.currentUserId()
         val button = Button(this).apply {
             text = "Mở khóa CloudFolder"
             setOnClickListener {
                 authenticate("Mở khóa CloudFolder") {
-                    if (uid == repo.currentUserId() && !::binding.isInitialized) showApp()
+                    if (uid == repo.currentUserId() && !::binding.isInitialized) {
+                        if (!wasSecure) window.clearFlags(flag)
+                        showApp()
+                    }
                     else recreate()
                 }
             }

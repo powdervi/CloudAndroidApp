@@ -77,6 +77,7 @@ class VaultPanel(private val ui: SecurityFragment) {
             return
         }
         ui.page("Xác thực Vault")
+        ui.button("Xác thực lại") { resume(action) }
         ui.button("Hủy") { lock() }
         val ticket = ++generation
         ui.runTask {

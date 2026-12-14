@@ -50,6 +50,7 @@ class AuthFragment : Fragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        (requireActivity() as necom.eduvn.cloudfolder.MainActivity).protectUntilDestroyed(viewLifecycleOwner)
         super.onViewCreated(view, savedInstanceState)
         binding.segment.check(if (registerMode) R.id.btnModeRegister else R.id.btnModeLogin)
         binding.segment.addOnButtonCheckedListener { _, checkedId, isChecked ->
