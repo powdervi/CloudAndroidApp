@@ -26,8 +26,57 @@ Dùng JBR 21, Android SDK 36, debug keystore cục bộ mặc định đã tạo
 - **PASS** QA_API33 x86_64, 2/2 instrumented trong `build/security-device.log`. Room + SQLCipher mở lại fixture với khóa thử trong RAM, SQLite thường không đọc được bản sao. Retrofit validateEagerly và Android chặn cleartext. Chưa kiểm thử riêng vòng đời khóa Keystore qua khởi động lại tiến trình.
 - **PASS** Cài cập nhật cả hai APK, không uninstall. Debug lần đầu timeout khi build đang chạy, kiểm tra lại am start -W trả ok 4318 ms. SecureDemo trả ok 8209 ms, MainActivity ở foreground, xác nhận có trường login và nút gửi. Để lại secureDemo trên máy thử.
 - **PASS** apksigner xác minh hai APK cùng chứng thư thử. aapt2 xác nhận backup và cleartext tắt, chỉ debug bật debuggable. Launcher là thành phần xuất công khai không có quyền bảo vệ, các thành phần hệ thống của WorkManager/profile installer yêu cầu BIND_JOB_SERVICE hoặc DUMP. Không thấy mẫu khóa Gemini, private key, biến bí mật đã gán hay HTTP emulator trong DEX, resources.arsc, raw, assets. Phép quét mẫu có giới hạn.
-- **FAIL** Kiểm tra sẵn sàng `GET https://127.0.0.1:8443/api/v1/auth/me` với CA demo trả curl (7), kết nối bị từ chối trước TLS, kể cả ngoài sandbox. Không khởi động hoặc thay đổi Backend.
-- **NOT RUN** TLS thật (đúng/sai CA và hostname), login/MFA, phiên/refresh, khóa/hủy prompt, Vault qua sinh trắc, kiểm tra object và log, thiết bị khác, nhật ký, AI, hồi quy tệp thường/chia sẻ/thu hồi/thùng rác/offline trên Backend. Chưa chạy trên máy vật lý hoặc quét CVE. Chưa đủ bằng chứng nghiệm thu E2E.
+- **PASS E2E (14/12 21:45–22:15)**:
+  - **Môi trường**: secureDemo trên QA_API33 x86_64, backend thật `https://10.0.2.2:8443` (DB/bucket demo do Backend Agent cấp), tài khoản tổng hợp mới `seca2146@demo.test` và `secb2212@demo.test`.
+  - **Emulator**: PIN và vân tay đăng ký trên emulator, dùng BiometricPrompt thật, không bypass.
+  - **Không can thiệp**: không đụng Backend, DB hay MinIO.
+  - **TLS**:
+    - đăng ký và đăng nhập qua HTTPS với CA demo;
+    - HTTP 8080 không còn;
+    - phía host (openssl): hostname sai bị từ chối (62), CA hệ thống không tin chứng chỉ demo (19);
+    - app chỉ tin CA demo cho `10.0.2.2`, `cleartextTrafficPermitted=false`.
+  - **MFA**:
+    - bật bằng mật khẩu, khóa nhập tay và TOTP, nhận 8 mã khôi phục, thoát mọi phiên;
+    - đăng nhập trả 202 rồi tới bước TOTP; mã sai bị từ chối, mã đúng vào được;
+    - mã khôi phục dùng lần 2 trả 401 `INVALID_MFA`;
+    - tắt MFA bằng mật khẩu + TOTP thì app thoát phiên, token cũ trả 401, đăng nhập lại trả 200.
+  - **Phiên**:
+    - danh sách đánh dấu "Máy này", thu hồi phiên khác thành công;
+    - đăng xuất xóa phiên của máy khỏi `/security/sessions`.
+  - **App Lock**:
+    - bật bằng vân tay;
+    - sau 65 giây chạy nền thì hiện prompt; hủy prompt vẫn khóa; vân tay mở được;
+    - khóa được giữ theo uid sau khi đăng nhập lại.
+  - **Vault**:
+    - thiết lập bằng CryptoObject, tải lên tệp 202 B;
+    - quay lại từ SAF phải xác thực lại; tự khóa sau 60 giây không thao tác;
+    - server chỉ lưu bản mã 218 B (= 202 + tag 16): không có chuỗi plaintext, metadata đã mã hóa, `Cache-Control: no-store`, sai `X-Vault-Device` trả 403 `VAULT_DEVICE_MISMATCH`;
+    - xem trong Vault đúng nội dung;
+    - xuất qua SAF có cảnh báo, sha256 trùng bản gốc (`1cf3377c…5605`).
+  - **AI consent**:
+    - từ chối mô tả ảnh thì ảnh vẫn tải lên, OCR vẫn có, `imageDescription` rỗng;
+    - đồng ý Hỏi AI thì trả lời đúng ("Tổng cộng là 170.000 VND.");
+    - Vault không có lối vào AI.
+  - **Nhật ký**:
+    - tài liệu: các lượt DOWNLOAD (preview Coil qua HTTPS);
+    - tài khoản: LOGIN_SUCCESS, MFA_FAILED, MFA_RECOVERY_USED, SESSION_REVOKED, ACCESS_DENIED.
+  - **Hồi quy**:
+    - tải ảnh lên, chi tiết tệp, xóa rồi Hoàn tác (lần đầu xác minh được);
+    - chia sẻ cho B: B thấy tệp, tải đúng 16589 B, đổi tên trả 403.
+  - **Dọn dẹp**: các phiên curl thử nghiệm đã thu hồi.
+- **Lỗi UX nhỏ, không sửa**:
+  - nếu prompt Vault bị đóng ngoài ý muốn, màn "Xác thực Vault" chỉ còn nút Hủy, phải bấm Hủy rồi mở lại;
+  - tệp xuất có tên mặc định `document`.
+- **NOT RUN**:
+  - TLS sai CA/hostname ngay trong app (mới kiểm ở host và cấu hình);
+  - refresh token khi hết hạn 15 phút;
+  - thu hồi phiên hiện tại từ chính máy;
+  - đổi hoặc xóa vân tay làm mất khóa Vault;
+  - xóa tệp Vault;
+  - tóm tắt PDF/DOCX;
+  - thùng rác đầy đủ / offline trên 8443;
+  - root/tamper trên máy thật;
+  - máy vật lý; quét CVE.
 
 | APK | SHA-256 |
 | --- | --- |
