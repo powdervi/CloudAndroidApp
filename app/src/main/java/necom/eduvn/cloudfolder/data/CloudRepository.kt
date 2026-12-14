@@ -6,6 +6,11 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.documentfile.provider.DocumentFile
 import coil.imageLoader
+import necom.eduvn.cloudfolder.security.purgePreviews
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import necom.eduvn.cloudfolder.data.remote.Challenge
+import com.google.gson.Gson
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -82,6 +87,7 @@ class CloudRepository @Inject constructor(
     fun currentUserEmail(): String = sessions.current()?.email.orEmpty()
 
     // true khi server từ chối refresh token (phiên hết hạn): MainActivity đưa người dùng về màn đăng nhập.
+    val needsLogin = sessions.needsLogin
     val sessionExpired: Flow<Boolean> = sessions.expired
 
     private fun requireUid(): String =
@@ -93,35 +99,77 @@ class CloudRepository @Inject constructor(
         startSession(api.register(AuthReq(email.trim(), password)))
     }
 
-    suspend fun login(email: String, password: String): Result<Unit> = apiResult {
-        startSession(api.login(AuthReq(email.trim(), password)))
-    }
-
-    private fun startSession(res: AuthRes) {
-        sessions.save(Session(res.user.uid, res.user.email, res.accessToken, res.refreshToken))
-        sync.requestSync()
-    }
-
-    // Đăng xuất: hủy upload của tài khoản này, xóa phiên, Room, file tạm đã mở và ảnh preview đã cache,
-    // rồi báo server thu hồi refresh token (best-effort, không chờ; offline vẫn đăng xuất được).
-    fun logout() {
-        val session = sessions.current()
-        uploads.cancelAll()
-        sessions.clear()
-        appScope.launch {
-            sync.clearLocal()
-            withContext(Dispatchers.IO) {
-                java.io.File(context.cacheDir, "open").deleteRecursively()
-                context.imageLoader.memoryCache?.clear()
-                context.imageLoader.diskCache?.clear()
+    suspend fun login(email: String, password: String): Result<Challenge?> = apiResult {
+        val response = api.login(AuthReq(email.trim(), password))
+        when (response.code()) {
+            202 -> Gson().fromJson(response.body(), Challenge::class.java).also {
+                require(it.mfaRequired && it.challengeId.isNotBlank())
             }
-            if (session != null) {
-                withTimeoutOrNull(10_000) { apiResult { api.logout(RefreshReq(session.refreshToken)) } }
+            200 -> {
+                startSession(Gson().fromJson(response.body(), AuthRes::class.java))
+                null
+            }
+            else -> throw errorFromBody(response.code(), response.errorBody())
+        }
+    }
+
+    suspend fun factor(challenge: String, code: String): Result<Unit> = apiResult {
+        startSession(api.factor(mapOf("challengeId" to challenge, "code" to code)))
+    }
+
+    private val transitions = Mutex()
+
+    private suspend fun startSession(res: AuthRes) = transitions.withLock {
+        require(res.sessionId.isNotBlank() && res.accessToken.isNotBlank() && res.refreshToken.isNotBlank())
+        check(sessions.current() == null)
+        clearCache()
+        sessions.save(Session(res.sessionId, res.user.uid, res.user.email, res.accessToken, res.refreshToken))
+        sync.requestSync()
+        Unit
+    }
+
+    private suspend fun clearCache() = withContext(Dispatchers.IO) {
+        uploads.cancelAll()
+        sync.clearLocal()
+        context.purgePreviews(true)
+        context.imageLoader.memoryCache?.clear()
+        context.imageLoader.diskCache?.clear()
+    }
+
+    init {
+        appScope.launch {
+            sessions.expired.collect { expired ->
+                if (expired) transitions.withLock {
+                    if (sessions.current() == null) clearCache()
+                }
             }
         }
     }
 
-    // Trạng thái đồng bộ của dữ liệu đang hiển thị (đang offline? lần cuối đồng bộ lúc nào?).
+    fun logout() {
+        val original = sessions.current() ?: return
+        appScope.launch(Dispatchers.IO) {
+            transitions.withLock {
+                val success = synchronized(sessions.rotation) {
+                    val now = sessions.current()
+                    if (now?.sessionId != original.sessionId) return@launch
+                    val ok = runCatching {
+                        val call = api.logout(RefreshReq(now.refreshToken))
+                        call.timeout().timeout(10, java.util.concurrent.TimeUnit.SECONDS)
+                        call.execute().isSuccessful
+                    }.getOrDefault(false)
+                    sessions.expire(now.refreshToken)
+                    ok
+                }
+                if (!success) withContext(Dispatchers.Main) {
+                    android.widget.Toast.makeText(context,
+                        "Đã thoát trên máy. Phiên trên máy chủ có thể còn hiệu lực đến khi thu hồi hoặc hết hạn.",
+                        android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
     fun observeSyncStatus(): Flow<SyncStatus> = flow { emitAll(sync.syncStatus(requireUid())) }
 
     // Đồng bộ lại ngay (kéo để làm mới).
@@ -167,6 +215,8 @@ class CloudRepository @Inject constructor(
         folderId: String,
         fileUri: Uri,
         idempotencyKey: String,
+        allowAi: Boolean,
+        uploadSession: String,
         onProgress: (Int) -> Unit
     ): Result<CloudFile> = apiResult {
         requireUid()
@@ -184,10 +234,12 @@ class CloudRepository @Inject constructor(
 
         val body = UriRequestBody(resolver, fileUri, mimeType, size, onProgress)
         val text = "text/plain; charset=utf-8".toMediaTypeOrNull()
+        check(sessions.current()?.sessionId == uploadSession)
         val file = api.upload(
             idempotencyKey = idempotencyKey,
             file = MultipartBody.Part.createFormData("file", fileName, body),
             folderId = folderId.toRequestBody(text),
+            allowAiDescription = allowAi.toString().toRequestBody(text),
             extractedText = extractedText.toRequestBody(text)
         ).withAbsoluteUrl()
         dao.insertFiles(listOf(FileEntity.from(file)))
@@ -214,7 +266,7 @@ class CloudRepository @Inject constructor(
         val dir = java.io.File(context.cacheDir, "open/${file.id}").apply { mkdirs() }
         val safeName = file.name.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { "file" }
         val target = java.io.File(dir, safeName)
-        if (!(target.exists() && file.sizeBytes > 0 && target.length() == file.sizeBytes)) {
+        if (file.ownerId != requireUid() || !(target.exists() && file.sizeBytes > 0 && target.length() == file.sizeBytes)) {
             downloadToUri(file, Uri.fromFile(target), onProgress).onFailure {
                 target.delete()
                 throw it

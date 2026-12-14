@@ -35,6 +35,8 @@ class CloudFolderApp : Application(), Configuration.Provider, ImageLoaderFactory
 
     override fun newImageLoader(): ImageLoader =
         ImageLoader.Builder(this)
+            .diskCachePolicy(coil.request.CachePolicy.DISABLED)
+            .memoryCachePolicy(coil.request.CachePolicy.DISABLED)
             .okHttpClient(okHttpClient)
             .build()
 }

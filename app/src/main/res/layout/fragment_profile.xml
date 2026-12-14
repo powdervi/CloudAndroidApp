@@ -75,6 +75,10 @@
             layout="@layout/item_setting_row" />
 
         <include
+            android:id="@+id/rowSecurity"
+            layout="@layout/item_setting_row" />
+
+        <include
             android:id="@+id/rowTheme"
             layout="@layout/item_setting_row" />
 

@@ -52,8 +52,8 @@ class AddNewViewModel @Inject constructor(
         }
 
     // Đưa vào hàng đợi WorkManager: upload chạy nền, sống sót khi thoát app và chờ có mạng.
-    fun upload(uri: Uri) {
-        uploadScheduler.enqueue(uri, folderId)
+    fun upload(uri: Uri, allowAi: Boolean) {
+        uploadScheduler.enqueue(uri, folderId, allowAi)
     }
 
     fun cancel(id: UUID) = uploadScheduler.cancel(id)

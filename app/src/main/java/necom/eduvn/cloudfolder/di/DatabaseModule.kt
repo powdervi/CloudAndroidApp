@@ -29,6 +29,8 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): CloudFolderDatabase =
         Room.databaseBuilder(context, CloudFolderDatabase::class.java, "cloudfolder.db")
+            .openHelperFactory(net.zetetic.database.sqlcipher.SupportOpenHelperFactory(
+                necom.eduvn.cloudfolder.security.cacheKey(context)))
             .fallbackToDestructiveMigration()
             .build()
 

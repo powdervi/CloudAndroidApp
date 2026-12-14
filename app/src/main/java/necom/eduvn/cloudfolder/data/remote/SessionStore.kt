@@ -18,6 +18,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 data class Session(
+    val sessionId: String,
     val uid: String,
     val email: String,
     val accessToken: String,
@@ -39,14 +40,25 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
     private val _expired = MutableStateFlow(false)
     val expired: StateFlow<Boolean> = _expired.asStateFlow()
 
+    val rotation = Any()
+    @Synchronized
+    fun forgetPersisted() { prefs.edit().remove(KEY_SESSION).commit() }
+    private val _needsLogin = MutableStateFlow(pending())
+    val needsLogin = _needsLogin.asStateFlow()
+    fun ambiguous() { _needsLogin.value = true }
+
+    fun pending() = prefs.getBoolean("refreshPending", false)
+    fun markPending() = prefs.edit().putBoolean("refreshPending", true).commit()
+
     fun current(): Session? = _session.value
 
     fun currentUid(): String? = _session.value?.uid
 
     @Synchronized
     fun save(session: Session) {
+        _needsLogin.value = false
         _expired.value = false
-        prefs.edit().putString(KEY_SESSION, encrypt(gson.toJson(session))).apply()
+        prefs.edit().putString(KEY_SESSION, encrypt(gson.toJson(session))).remove("refreshPending").commit()
         _session.value = session
     }
 
@@ -54,7 +66,7 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
     @Synchronized
     fun updateTokens(oldRefreshToken: String, accessToken: String, refreshToken: String): Session? {
         val current = _session.value ?: return null
-        if (current.refreshToken != oldRefreshToken) return current
+        if (current.refreshToken != oldRefreshToken) return null
         val updated = current.copy(accessToken = accessToken, refreshToken = refreshToken)
         save(updated)
         return updated
@@ -71,12 +83,13 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
 
     @Synchronized
     fun clear() {
-        prefs.edit().remove(KEY_SESSION).apply()
+        prefs.edit().remove(KEY_SESSION).remove("refreshPending").commit()
+        _needsLogin.value = false
         _session.value = null
     }
 
     private fun load(): Session? = try {
-        prefs.getString(KEY_SESSION, null)?.let { gson.fromJson(decrypt(it), Session::class.java) }
+        prefs.getString(KEY_SESSION, null)?.let { gson.fromJson(decrypt(it), Session::class.java).takeIf { !it.sessionId.isNullOrBlank() } }
     } catch (_: Exception) {
         prefs.edit().remove(KEY_SESSION).apply()
         null

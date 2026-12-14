@@ -1,4 +1,5 @@
 package necom.eduvn.cloudfolder.ui.chat
+import necom.eduvn.cloudfolder.security.consent
 
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
@@ -48,6 +49,9 @@ class DocumentChatFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        if (!viewModel.accepted) consent("Hỏi và tóm tắt với AI", { findNavController().popBackStack() }) {
+            viewModel.prepare()
+        }
         binding.btnBack.setOnClickListener { findNavController().popBackStack() }
         binding.recyclerMessages.layoutManager = LinearLayoutManager(requireContext()).apply { stackFromEnd = true }
         binding.recyclerMessages.adapter = adapter

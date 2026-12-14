@@ -92,7 +92,7 @@ class ShareRepository @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (!loaded) throw e.toAppError()
+                if (!loaded || (e as? retrofit2.HttpException)?.code() in listOf(401, 403, 404)) throw e.toAppError()
             }
             withTimeoutOrNull(POLL_INTERVAL_MS) { changes.first() }
         }

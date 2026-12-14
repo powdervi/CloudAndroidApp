@@ -61,9 +61,16 @@ class FileDetailViewModel @Inject constructor(
     init {
         if (readOnly) {
             viewModelScope.launch {
-                repo.fetchFile(fileId)
-                    .onSuccess { file -> _uiState.update { it.copy(file = file) } }
-                    .onFailure { _uiState.update { it.copy(notFound = true) } }
+                while (true) {
+                    val result = repo.fetchFile(fileId)
+                    val file = result.getOrNull()
+                    if (file == null) {
+                        _uiState.update { it.copy(file = null, notFound = true) }
+                        break
+                    }
+                    _uiState.update { it.copy(file = file) }
+                    kotlinx.coroutines.delay(15_000)
+                }
             }
         } else {
             viewModelScope.launch {

@@ -1,4 +1,5 @@
 package necom.eduvn.cloudfolder.ui.ai
+import necom.eduvn.cloudfolder.security.consent
 
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -96,7 +97,7 @@ class AiSearchFragment : Fragment() {
         }
         binding.queryLayout.error = null
         requireContext().getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(binding.edtQuery.windowToken, 0)
-        viewModel.askAi(query)
+        consent("Tìm kiếm với AI") { viewModel.askAi(query) }
     }
 
     private fun render(state: AiSearchUiState) {

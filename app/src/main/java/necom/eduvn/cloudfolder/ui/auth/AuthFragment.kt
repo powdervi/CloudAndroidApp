@@ -44,6 +44,8 @@ class AuthFragment : Fragment() {
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentAuthBinding.inflate(inflater, container, false)
+        binding.edtPassword.isSaveEnabled = false
+        binding.edtConfirm.isSaveEnabled = false
         return binding.root
     }
 
@@ -74,6 +76,21 @@ class AuthFragment : Fragment() {
                 launch {
                     viewModel.events.collect { event ->
                         when (event) {
+                            AuthEvent.Factor -> {
+                                binding.edtPassword.text?.clear()
+                                val code = android.widget.EditText(requireContext()).apply {
+                                    isSaveEnabled = false
+                                    inputType = 129
+                                }
+                                com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                                    .setTitle("Mã xác thực hoặc mã khôi phục")
+                                    .setView(code)
+                                    .setPositiveButton("Xác nhận") { _, _ -> viewModel.verify(code.text.toString().trim()) }
+                                    .setNegativeButton("Hủy", null).create().apply {
+                                        window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                                        show()
+                                    }
+                            }
                             AuthEvent.LoggedIn, AuthEvent.Registered -> appChrome?.openMain()
                             is AuthEvent.Message -> showSnackbar(event.text.asString(requireContext()), long = true)
                         }
@@ -89,7 +106,7 @@ class AuthFragment : Fragment() {
         binding.tvHeadline.text = if (register) "Tạo tài khoản" else "Chào mừng trở lại"
         binding.tvSubtitle.text = if (register) "Miễn phí 5 GB để lưu và hỏi AI về tài liệu." else "Đăng nhập để mở thư mục của bạn."
         binding.btnSubmit.text = getString(if (register) R.string.sign_up else R.string.login)
-        binding.passwordLayout.helperText = if (register) "Tối thiểu 6 ký tự" else null
+        binding.passwordLayout.helperText = if (register) "12–72 byte UTF-8" else null
         binding.edtPassword.imeOptions = if (register) EditorInfo.IME_ACTION_NEXT else EditorInfo.IME_ACTION_DONE
         val accent = requireContext().getColor(R.color.cf_accent_text)
         binding.tvSwitch.text = SpannableStringBuilder()
@@ -107,11 +124,11 @@ class AuthFragment : Fragment() {
             binding.emailLayout.error = "Email không hợp lệ"
             valid = false
         }
-        if (password.isBlank()) {
+        if (password.isEmpty()) {
             binding.passwordLayout.error = "Vui lòng nhập mật khẩu"
             valid = false
-        } else if (registerMode && password.length < 6) {
-            binding.passwordLayout.error = "Mật khẩu tối thiểu 6 ký tự"
+        } else if (registerMode && password.toByteArray().size !in 12..72) {
+            binding.passwordLayout.error = "Mật khẩu cần 12–72 byte UTF-8"
             valid = false
         }
         if (registerMode && binding.edtConfirm.text?.toString() != password) {

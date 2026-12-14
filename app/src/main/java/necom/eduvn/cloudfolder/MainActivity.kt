@@ -1,6 +1,11 @@
 package necom.eduvn.cloudfolder
 
 import android.os.Bundle
+import necom.eduvn.cloudfolder.security.*
+import android.os.SystemClock
+import android.widget.Button
+import android.view.WindowManager
+import kotlinx.coroutines.delay
 import android.view.View
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -42,7 +47,73 @@ class MainActivity : AppCompatActivity(), AppChrome {
         // Màn hình khởi động chuẩn Android 12 (SplashScreen API); phải gọi trước super.onCreate.
         installSplashScreen()
         enableEdgeToEdge()
-        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        super.onCreate(null)
+        if (!trusted(true)) {
+            finish()
+            return
+        }
+        lifecycleScope.launch {
+            while (true) {
+                purgePreviews(false)
+                delay(60_000)
+            }
+        }
+        if (lockEnabled()) showGate() else showApp()
+    }
+
+    private var stopped: Long? = null
+    private fun lockEnabled() = repo.currentUserId()?.let {
+        securityPrefs().getBoolean("lock.$it", false)
+    } == true
+
+    private fun showGate() {
+        purgePreviews(true)
+        val uid = repo.currentUserId()
+        val button = Button(this).apply {
+            text = "Mở khóa CloudFolder"
+            setOnClickListener {
+                authenticate("Mở khóa CloudFolder") {
+                    if (uid == repo.currentUserId() && !::binding.isInitialized) showApp()
+                    else recreate()
+                }
+            }
+        }
+        setContentView(button)
+        button.post { if (!isFinishing) button.performClick() }
+    }
+
+    override fun onStop() {
+        stopped = SystemClock.elapsedRealtime()
+        if (::binding.isInitialized && lockEnabled()) binding.root.visibility = View.INVISIBLE
+        super.onStop()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (!trusted()) {
+            finish()
+            return
+        }
+        val since = stopped
+        stopped = null
+        if (::binding.isInitialized) {
+            if (since != null && SystemClock.elapsedRealtime() - since >= 60_000 && lockEnabled()) {
+                purgePreviews(true)
+                recreate()
+                return
+            }
+            binding.root.visibility = View.VISIBLE
+        }
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        supportFragmentManager.fragments.filterIsInstance<NavHostFragment>().firstOrNull()
+            ?.childFragmentManager?.primaryNavigationFragment?.let { (it as? SecurityFragment)?.touch() }
+    }
+
+    private fun showApp() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
@@ -90,11 +161,17 @@ class MainActivity : AppCompatActivity(), AppChrome {
         // dọn dữ liệu cục bộ và quay về màn hình đăng nhập.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    repo.needsLogin.collect {
+                        if (it) Snackbar.make(binding.root, "Không xác định được kết quả làm mới phiên. Cần đăng nhập lại.", Snackbar.LENGTH_INDEFINITE)
+                            .setAction("Đăng xuất") { repo.logout() }.show()
+                    }
+                }
                 repo.sessionExpired.collect { expired ->
                     if (expired && navController.currentDestination?.id != R.id.authFragment) {
-                        repo.logout()
+
                         openAuth()
-                        Snackbar.make(binding.root, "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.", Snackbar.LENGTH_LONG).show()
+                        Snackbar.make(binding.root, "Phiên đăng nhập đã kết thúc, vui lòng đăng nhập lại.", Snackbar.LENGTH_LONG).show()
                     }
                 }
             }
@@ -123,6 +200,10 @@ class MainActivity : AppCompatActivity(), AppChrome {
 
     // Đặt lại graph (xóa sạch back stack của mọi tab) với điểm bắt đầu mới.
     override fun openMain() {
+        if (lockEnabled()) {
+            recreate()
+            return
+        }
         navController.graph = buildGraph(loggedIn = true)
         binding.bottomNav.menu.findItem(R.id.home_graph)?.isChecked = true
     }

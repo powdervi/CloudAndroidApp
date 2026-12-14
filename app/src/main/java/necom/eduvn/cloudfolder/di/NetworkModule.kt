@@ -24,25 +24,30 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideOkHttpClient(sessions: SessionStore): OkHttpClient {
+    fun provideOkHttpClient(sessions: SessionStore, @dagger.hilt.android.qualifiers.ApplicationContext context: android.content.Context): OkHttpClient {
         val base = OkHttpClient.Builder()
+             .followRedirects(false)
+            .retryOnConnectionFailure(false)
             .connectTimeout(15, TimeUnit.SECONDS)
             // Gemini trên server có thể mất vài chục giây để trả lời.
             .readTimeout(120, TimeUnit.SECONDS)
             .writeTimeout(120, TimeUnit.SECONDS)
             .build()
         return base.newBuilder()
-            .addInterceptor(AuthInterceptor(sessions))
+            .addInterceptor(AuthInterceptor(sessions, context))
             .authenticator(TokenAuthenticator(sessions, refreshClient = base))
             .build()
     }
 
     @Provides
     @Singleton
-    fun provideApiService(client: OkHttpClient): ApiService =
+    fun provideApiService(client: OkHttpClient, sessions: SessionStore): ApiService =
         Retrofit.Builder()
             .baseUrl(ApiConfig.baseUrl)
-            .client(client)
+            .callFactory { request ->
+                val origin = necom.eduvn.cloudfolder.data.remote.Origin(sessions.current()?.sessionId.orEmpty())
+                client.newCall(request.newBuilder().tag(origin.javaClass, origin).build())
+            }
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(ApiService::class.java)

@@ -46,6 +46,10 @@ class ProfileFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        setupRow(binding.rowSecurity, R.drawable.ic_lock, "Trung tâm bảo mật") {
+            findNavController().navigate(R.id.securityCenter)
+        }
+        binding.rowSecurity.tvSubtitle.text = "Xác thực, phiên đăng nhập và Vault"
         setupRow(binding.rowStats, R.drawable.ic_pie_chart, "Thống kê") {
             findNavController().navigate(R.id.action_global_statistics)
         }
@@ -109,7 +113,7 @@ class ProfileFragment : Fragment() {
             .setMessage("Dữ liệu lưu trên máy sẽ được xóa. Tệp trên cloud vẫn giữ nguyên.")
             .setPositiveButton("Đăng xuất") { _, _ ->
                 viewModel.logout()
-                appChrome?.openAuth()
+                binding.rowLogout.isEnabled = false
             }
             .setNegativeButton(R.string.cancel, null)
             .show()

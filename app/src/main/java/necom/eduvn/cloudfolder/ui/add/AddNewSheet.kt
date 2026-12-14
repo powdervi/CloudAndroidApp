@@ -1,4 +1,5 @@
 package necom.eduvn.cloudfolder.ui.add
+import necom.eduvn.cloudfolder.security.consent
 
 import android.Manifest
 import android.app.Activity
@@ -126,7 +127,11 @@ class AddNewSheet : BottomSheetDialogFragment() {
         ) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        viewModel.upload(uri)
+        if (requireContext().contentResolver.getType(uri)?.startsWith("image/") == true) {
+            consent("Tự động mô tả ảnh này? Từ chối vẫn tải ảnh.", { viewModel.upload(uri, false) }) {
+                viewModel.upload(uri, true)
+            }
+        } else viewModel.upload(uri, false)
     }
 
     private fun pickFiles() {

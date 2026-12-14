@@ -19,3 +19,9 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+-keepattributes Signature,InnerClasses,EnclosingMethod,*Annotation*
+-keep class necom.eduvn.cloudfolder.data.remote.** { *; }
+-keep class necom.eduvn.cloudfolder.data.SharedEntry { *; }
+-keep class necom.eduvn.cloudfolder.data.model.** { *; }
+-keep class net.zetetic.database.** { *; }
+-keep class * extends androidx.work.ListenableWorker { *; }

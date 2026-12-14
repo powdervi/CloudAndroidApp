@@ -52,11 +52,12 @@ class DocumentChatViewModel @Inject constructor(
 
     private var nextMessageId = 0L
 
-    init {
-        prepare()
-    }
+    var accepted = false
+        private set
 
-    private fun prepare() {
+    fun prepare() {
+        if (accepted) return
+        accepted = true
         viewModelScope.launch {
             // fetchFile: file của mình (Room) hoặc file người khác chia sẻ (hỏi server).
             val file = repo.fetchFile(fileId).getOrElse { return@launch fail(it.localizedMessage ?: "Không tìm thấy file") }

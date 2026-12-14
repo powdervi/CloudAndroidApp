@@ -6,7 +6,7 @@ import necom.eduvn.cloudfolder.data.remote.ApiService
 import necom.eduvn.cloudfolder.data.remote.ChatReq
 import necom.eduvn.cloudfolder.data.remote.ChatTurn
 import necom.eduvn.cloudfolder.data.remote.apiResult
-import necom.eduvn.cloudfolder.util.DocumentTextExtractor
+import necom.eduvn.cloudfolder.util.WordTypes
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -27,6 +27,7 @@ class AiService @Inject constructor(
     // Chuyển câu hỏi tiếng Việt tự nhiên thành bộ lọc có cấu trúc (từ khóa / loại tệp / khoảng thời gian);
     // app tự lọc dữ liệu trong Room theo bộ lọc này.
     suspend fun parseSearchQuery(userQuery: String): Result<SearchFilter> = apiResult {
+        require(userQuery.length <= 4000)
         val res = api.aiSearch(AiSearchReq(userQuery))
         SearchFilter(
             keywords = res.keywords.orEmpty(),
@@ -42,7 +43,10 @@ class AiService @Inject constructor(
 
     // Hỏi đáp về một tệp. history: các lượt trước (không gồm câu hỏi hiện tại), role "user"/"model".
     suspend fun ask(fileId: String, question: String, history: List<ChatTurn>): Result<String> = apiResult {
-        api.chat(fileId, ChatReq(question, history)).answer.trim()
+        require(question.length <= 4000)
+        val recent = history.takeLast(12).map { it.copy(text = it.text.take(4000)) }.toMutableList()
+        while (recent.sumOf { it.text.length } > 24000) recent.removeAt(0)
+        api.chat(fileId, ChatReq(question, recent)).answer.trim()
     }
 
     // Loại tệp AI đọc được (cùng thứ tự với server): chữ OCR -> mô tả ảnh -> ảnh (server sẽ mô tả)
@@ -50,7 +54,7 @@ class AiService @Inject constructor(
     fun isSupported(file: CloudFile): Boolean =
         file.extractedText.isNotBlank() || file.imageDescription.isNotBlank() ||
             file.mimeType.startsWith("image/") || file.mimeType == "application/pdf" ||
-            file.mimeType.startsWith("text/") || DocumentTextExtractor.isWordDocument(file.mimeType, file.name)
+            file.mimeType.startsWith("text/") || WordTypes.isWordDocument(file.mimeType, file.name)
 
     companion object {
         const val ROLE_USER = "user"

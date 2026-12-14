@@ -7,9 +7,20 @@ import necom.eduvn.cloudfolder.data.model.UserProfile
 // Body request/response của backend (xem API_CONTRACT.md). Folder, CloudFile, Share, UserProfile
 // dùng lại data class trong data/model vì JSON của server có đúng các trường đó.
 
-data class AuthReq(val email: String, val password: String)
+data class AuthReq(val email: String, val password: String, val deviceLabel: String = android.os.Build.MODEL.take(80))
 data class RefreshReq(val refreshToken: String)
+data class Challenge(val challengeId: String, val mfaRequired: Boolean)
+data class Codes(val recoveryCodes: List<String>, val reauthRequired: Boolean)
+data class Enrollment(val enrollmentId: String, val secret: String, val otpauthUri: String)
+data class MfaStatus(val enabled: Boolean)
+data class Device(val deviceId: String?)
+data class ActiveSession(val id: String, val deviceLabel: String?, val createdAt: Long,
+    val lastSeenAt: Long, val expiresAt: Long, val current: Boolean)
+data class AuditItem(val action: String, val resourceId: String?, val actorId: String?,
+    val result: String, val reasonCode: String?, val requestId: String?, val createdAt: Long)
+data class AuditPage(val items: List<AuditItem>, val hasMore: Boolean)
 data class AuthRes(
+    val sessionId: String,
     val accessToken: String,
     val refreshToken: String,
     val tokenType: String,

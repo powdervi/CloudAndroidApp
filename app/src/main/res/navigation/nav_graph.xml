@@ -11,6 +11,10 @@
     android:id="@+id/nav_graph"
     app:startDestination="@id/home_graph">
 
+    <fragment android:id="@+id/securityCenter"
+        android:name="necom.eduvn.cloudfolder.security.SecurityFragment"
+        android:label="Trung tâm bảo mật" />
+
     <!-- ===== Global actions ===== -->
     <action
         android:id="@+id/action_global_fileDetail"

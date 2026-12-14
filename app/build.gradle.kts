@@ -1,3 +1,5 @@
+import java.security.KeyStore
+import java.security.MessageDigest
 import java.io.FileInputStream
 import java.util.Properties
 
@@ -12,10 +14,14 @@ val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) load(FileInputStream(file))
 }
-// Địa chỉ backend Spring Boot. Emulator: 10.0.2.2 = localhost của máy tính.
-// Điện thoại thật: đặt API_BASE_URL=http://<IP LAN của máy>:8080/api/v1/ trong local.properties.
-val apiBaseUrl: String = (localProperties.getProperty("API_BASE_URL") ?: "http://10.0.2.2:8080/api/v1/")
-    .let { if (it.endsWith("/")) it else "$it/" }
+val apiBaseUrl = "https://10.0.2.2:8443/api/v1/"
+val debugStore = KeyStore.getInstance("JKS").apply {
+    rootProject.file(System.getProperty("user.home") + "/.android/debug.keystore").inputStream().use {
+        load(it, android.signingConfigs.getByName("debug").storePassword!!.toCharArray())
+    }
+}
+val demoHash = MessageDigest.getInstance("SHA-256")
+    .digest(debugStore.getCertificate("androiddebugkey").encoded).joinToString("") { "%02x".format(it) }
 
 android {
     namespace = "necom.eduvn.cloudfolder"
@@ -52,18 +58,26 @@ android {
 
     buildTypes {
         debug {
-            // HTTP thường (không TLS) chỉ cho bản debug, để demo với backend chạy trên máy tính.
-            manifestPlaceholders["usesCleartextTraffic"] = "true"
+            buildConfigField("String", "CERT_SHA256", "\"$demoHash\"")
         }
         release {
-            manifestPlaceholders["usesCleartextTraffic"] = "false"
-            isMinifyEnabled = false
+            val hashes = localProperties.getProperty("RELEASE_CERT_SHA256", "")
+            buildConfigField("String", "CERT_SHA256", "\"$hashes\"")
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
         }
+        create("secureDemo") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            buildConfigField("String", "CERT_SHA256", "\"$demoHash\"")
+            matchingFallbacks += "release"
+        }
     }
+    listOf("debug", "secureDemo").forEach { sourceSets.getByName(it).res.srcDir("src/demo/res") }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
@@ -78,6 +92,10 @@ android {
 }
 
 dependencies {
+    implementation("androidx.biometric:biometric:1.1.0")
+    implementation("com.google.zxing:core:3.5.3")
+    implementation("net.zetetic:sqlcipher-android:4.9.0")
+    implementation("androidx.sqlite:sqlite:2.4.0")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.material)
@@ -110,10 +128,10 @@ dependencies {
     implementation(libs.androidx.hilt.work)
     ksp(libs.androidx.hilt.compiler)
 
-    implementation(libs.apache.poi)
-    implementation(libs.apache.poi.ooxml)
-    implementation(libs.apache.poi.scratchpad)
-    implementation(libs.aalto.xml)
+    testImplementation(libs.apache.poi)
+    testImplementation(libs.apache.poi.ooxml)
+    testImplementation(libs.apache.poi.scratchpad)
+    testImplementation(libs.aalto.xml)
 
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.gson)

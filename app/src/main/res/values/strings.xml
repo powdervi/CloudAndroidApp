@@ -2,7 +2,7 @@
     <string name="app_name">CloudFolder</string>
     <string name="email">Email</string>
     <string name="password">Mật khẩu</string>
-    <string name="password_hint">Tối thiểu 6 ký tự</string>
+    <string name="password_hint">12–72 byte UTF-8</string>
     <string name="login">Đăng nhập</string>
     <string name="sign_up">Đăng ký</string>
     <string name="my_folders">Thư mục của tôi</string>

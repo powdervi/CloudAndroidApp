@@ -7,13 +7,9 @@ import necom.eduvn.cloudfolder.data.model.Share
 import necom.eduvn.cloudfolder.data.model.UserProfile
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
-import retrofit2.http.Body
-import retrofit2.http.DELETE
-import retrofit2.http.GET
+import retrofit2.http.*
 import retrofit2.http.Header
 import retrofit2.http.Multipart
-import retrofit2.http.PATCH
-import retrofit2.http.POST
 import retrofit2.http.Part
 import retrofit2.http.Path
 
@@ -26,10 +22,45 @@ interface ApiService {
     suspend fun register(@Body body: AuthReq): AuthRes
 
     @POST("auth/login")
-    suspend fun login(@Body body: AuthReq): AuthRes
+    suspend fun login(@Body body: AuthReq): retrofit2.Response<com.google.gson.JsonObject>
+
+    @POST("auth/login/mfa")
+    suspend fun factor(@Body body: Map<String, String>): AuthRes
+
+    @GET("security/mfa")
+    suspend fun mfa(): MfaStatus
+    @POST("security/mfa/setup")
+    suspend fun enroll(@Body body: Map<String, String>): Enrollment
+    @POST("security/mfa/confirm")
+    suspend fun confirm(@Body body: Map<String, String>): Codes
+    @POST("security/mfa/disable")
+    suspend fun disable(@Body body: Map<String, String>)
+    @POST("security/mfa/recovery-codes")
+    suspend fun regenerate(@Body body: Map<String, String>): Codes
+
+    @GET("security/sessions")
+    suspend fun sessions(): List<ActiveSession>
+    @DELETE("security/sessions/{id}")
+    suspend fun revoke(@Path("id") id: String)
+    @GET("security/audit")
+    suspend fun audit(@Query("scope") scope: String, @Query("page") page: Int, @Query("size") size: Int = 30): AuditPage
+
+    @GET("vault/status")
+    suspend fun vault(): Device
+    @POST("vault/setup")
+    suspend fun bind(@Body device: Device): Device
+    @GET("vault/files")
+    suspend fun listVault(@Header("X-Vault-Device") device: String): List<VaultFile>
+    @Multipart @POST("vault/files")
+    suspend fun store(@Header("X-Vault-Device") device: String,
+        @PartMap fields: Map<String, @JvmSuppressWildcards RequestBody>, @Part ciphertext: MultipartBody.Part): VaultFile
+    @Streaming @GET("vault/files/{id}/download")
+    suspend fun fetch(@Header("X-Vault-Device") device: String, @Path("id") id: String): okhttp3.ResponseBody
+    @DELETE("vault/files/{id}")
+    suspend fun remove(@Header("X-Vault-Device") device: String, @Path("id") id: String)
 
     @POST("auth/logout")
-    suspend fun logout(@Body body: RefreshReq)
+    fun logout(@Body body: RefreshReq): retrofit2.Call<Void>
 
     @GET("auth/me")
     suspend fun me(): UserProfile
@@ -51,6 +82,7 @@ interface ApiService {
         @Header("Idempotency-Key") idempotencyKey: String,
         @Part file: MultipartBody.Part,
         @Part("folderId") folderId: RequestBody,
+        @Part("allowAiDescription") allowAiDescription: RequestBody,
         @Part("extractedText") extractedText: RequestBody
     ): CloudFile
 
@@ -96,12 +128,15 @@ interface ApiService {
     suspend fun emptyTrash()
 
     // ---- AI (server tự đọc nội dung tệp và gọi Gemini) ----
+    @Headers("X-AI-Consent: true")
     @POST("ai/search")
     suspend fun aiSearch(@Body body: AiSearchReq): AiSearchRes
 
+    @Headers("X-AI-Consent: true")
     @POST("ai/files/{fileId}/summary")
     suspend fun summarize(@Path("fileId") fileId: String): SummaryRes
 
+    @Headers("X-AI-Consent: true")
     @POST("ai/files/{fileId}/chat")
     suspend fun chat(@Path("fileId") fileId: String, @Body body: ChatReq): ChatRes
 }

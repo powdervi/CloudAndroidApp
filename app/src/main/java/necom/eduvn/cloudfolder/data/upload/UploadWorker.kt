@@ -37,7 +37,7 @@ class UploadWorker @AssistedInject constructor(
 
         // Upload thuộc về tài khoản đã tạo nó: đã đăng xuất / đổi tài khoản thì không chạy.
         val ownerUid = inputData.getString(KEY_USER_ID)
-        if (ownerUid == null || ownerUid != sessions.currentUid()) {
+        if (inputData.getString("sid") != sessions.current()?.sessionId || ownerUid == null || ownerUid != sessions.currentUid()) {
             return Result.failure(workDataOf(KEY_ERROR to "Đã hủy vì tài khoản đã đăng xuất"))
         }
 
@@ -47,11 +47,13 @@ class UploadWorker @AssistedInject constructor(
         val outcome = coroutineScope {
             val reporter = launch { progress.collect { setProgress(workDataOf(KEY_PROGRESS to it)) } }
             // id của WorkRequest không đổi qua các lần thử lại -> Idempotency-Key: không bao giờ tạo file trùng.
-            val result = repo.uploadFile(folderId, uri, idempotencyKey = id.toString()) { percent -> progress.value = percent }
+            val result = repo.uploadFile(folderId, uri, idempotencyKey = id.toString(), allowAi = inputData.getBoolean("allowAi", false),
+                uploadSession = inputData.getString("sid").orEmpty()) { percent -> progress.value = percent }
             reporter.cancel()
             result
         }
 
+        if (inputData.getString("sid") != sessions.current()?.sessionId) return Result.failure()
         val error = outcome.exceptionOrNull() ?: run {
             sync.syncNow()
             // Server mô tả ảnh chạy nền sau upload: đồng bộ lại sau vài giây để hiện mô tả.

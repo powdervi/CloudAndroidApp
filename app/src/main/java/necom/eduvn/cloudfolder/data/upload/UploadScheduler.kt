@@ -40,12 +40,14 @@ class UploadScheduler @Inject constructor(
 
     private val workManager: WorkManager get() = WorkManager.getInstance(context)
 
-    fun enqueue(uri: Uri, folderId: String) {
+    fun enqueue(uri: Uri, folderId: String, allowAi: Boolean) {
         val userId = sessions.currentUid() ?: return
         val fileName = displayName(uri) ?: "file_${System.currentTimeMillis()}"
         val request = OneTimeWorkRequestBuilder<UploadWorker>()
             .setInputData(
                 workDataOf(
+                    "allowAi" to allowAi,
+                    "sid" to sessions.current()?.sessionId,
                     UploadWorker.KEY_URI to uri.toString(),
                     UploadWorker.KEY_FOLDER_ID to folderId,
                     UploadWorker.KEY_FILE_NAME to fileName,
